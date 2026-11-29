@@ -41,6 +41,8 @@
 #include <time.h>
 #include <unistd.h>
 
+#include "param_lines.h"
+
 #define APP_NAME "OpenConnect_VPN"
 #define APP_DIR "/usr/local/packages/" APP_NAME
 #define LIB_DIR APP_DIR "/lib"
@@ -1108,6 +1110,11 @@ static gboolean apply_settings_body(const char *body) {
 
         gchar *name = url_decode(*pair, (gsize)(separator - *pair));
         gchar *value = url_decode(separator + 1, strlen(separator + 1));
+        gchar *clean = param_lines_clean(value);
+        if (clean) {
+            g_free(value);
+            value = clean;
+        }
         g_strstrip(value);
         Parameter *parameter = find_parameter(name);
         GError *error = NULL;
@@ -1401,6 +1408,7 @@ int main(void) {
         g_clear_error(&error);
         return EXIT_FAILURE;
     }
+    param_lines_watch(parameter_handle);
 
     for (gsize i = 0; i < G_N_ELEMENTS(parameters); i++) {
         load_parameter(&parameters[i]);

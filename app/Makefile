@@ -2,7 +2,7 @@
 # helper files in lib/ are produced by the Dockerfile before acap-build runs this.
 
 PROG = OpenConnect_VPN
-SRCS = main.c
+SRCS = main.c param_lines.c
 PKGS = axparameter glib-2.0 gio-2.0
 
 # -std=gnu11 keeps the GCC 13 C23 stdlib redirect off, so strtol() and friends
