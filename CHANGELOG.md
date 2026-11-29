@@ -5,8 +5,9 @@ links to its full release notes on GitHub.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## Unreleased
+## 0.1.2 - 2026-11-29
 
+- Update to upstream 9.21.
 - Stop signing in every few seconds when the gateway refuses each new session
   (for example a policy that accepts the login but not the tunnel). The first
   refusal still signs in again at once, as when a saved session has expired;
