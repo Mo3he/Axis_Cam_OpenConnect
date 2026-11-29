@@ -12,9 +12,9 @@ title=$1
 shift
 
 rule() {
-    printf '\n==============================================================================\n'
-    printf '%s\n' "$1"
-    printf '==============================================================================\n\n'
+	printf '\n==============================================================================\n'
+	printf '%s\n' "$1"
+	printf '==============================================================================\n\n'
 }
 
 printf '%s\n\n' "$title"
@@ -24,17 +24,17 @@ rule "Go standard library and runtime $(go env GOVERSION)"
 cat "$(go env GOROOT)/LICENSE"
 
 go list -deps -f '{{with .Module}}{{if not .Main}}{{.Path}} {{.Version}} {{with .Replace}}{{.Dir}}{{else}}{{.Dir}}{{end}}{{end}}{{end}}' "$@" |
-    sort -u |
-    while read -r path version dir; do
-        files=$(find "$dir" -maxdepth 1 -type f \( -iname 'LICENSE*' -o -iname 'LICENCE*' \
-            -o -iname 'COPYING*' -o -iname 'NOTICE*' -o -iname 'PATENTS' \) | sort)
-        if [ -z "$files" ]; then
-            echo "go-notices: no license file in $path $version ($dir)" >&2
-            exit 1
-        fi
-        rule "$path $version"
-        for f in $files; do
-            cat "$f"
-            printf '\n'
-        done
-    done
+	sort -u |
+	while read -r path version dir; do
+		files=$(find "$dir" -maxdepth 1 -type f \( -iname 'LICENSE*' -o -iname 'LICENCE*' \
+			-o -iname 'COPYING*' -o -iname 'NOTICE*' -o -iname 'PATENTS' \) | sort)
+		if [ -z "$files" ]; then
+			echo "go-notices: no license file in $path $version ($dir)" >&2
+			exit 1
+		fi
+		rule "$path $version"
+		for f in $files; do
+			cat "$f"
+			printf '\n'
+		done
+	done
