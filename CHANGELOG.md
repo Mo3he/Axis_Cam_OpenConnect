@@ -5,12 +5,6 @@ links to its full release notes on GitHub.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## Unreleased
-
-- The package now ships `THIRD_PARTY_LICENSES.txt` with the licenses of
-  OpenSSL, libxml2, zlib, the CA bundle and every Go module in the netstack
-  sidecar, read from the sources at build time.
-
 ## 0.1.2 - 2026-11-29
 
 - Update to upstream 9.21.
@@ -20,6 +14,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
   further refusals wait 15 s, doubling up to 10 minutes, and the status says
   why. Before, the camera signed in about every 5 seconds, flooding the
   portal's logs and risking an account lockout.
+- The package now ships `THIRD_PARTY_LICENSES.txt` with the licenses of
+  OpenSSL, libxml2, zlib, the CA bundle and every Go module in the netstack
+  sidecar, read from the sources at build time.
 
 ## 0.1.1 - 2026-11-13
 
