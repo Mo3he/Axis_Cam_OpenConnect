@@ -19,6 +19,7 @@ FROM docker.io/golang:1.27.4 AS gobuilder
 ARG ARCH
 ENV CGO_ENABLED=0
 COPY app/netstack /src/netstack
+COPY ci/go-notices.sh /src/go-notices.sh
 WORKDIR /src/netstack
 RUN case "$ARCH" in \
         aarch64) export GOARCH=arm64 ;; \
@@ -26,7 +27,8 @@ RUN case "$ARCH" in \
         *) echo "unsupported ARCH $ARCH" >&2; exit 1 ;; \
     esac && \
     go build -trimpath -ldflags='-s -w' -o /netstack_proxy . && \
-    ls -l /netstack_proxy
+    ls -l /netstack_proxy && \
+    sh /src/go-notices.sh "Go netstack sidecar (lib/netstack_proxy)" . > /tmp/netstack_licenses.txt
 
 # ── OpenConnect and its static dependencies ────────────────────────────────
 FROM ${SDK_REPO}/${SDK}:${SDK_VERSION}-${ARCH}-ubuntu${UBUNTU_VERSION} AS openconnect
@@ -130,6 +132,25 @@ RUN curl -fsSL -o openconnect.tar.gz \
     mkdir -p /opt/out && \
     cp COPYING.LGPL /opt/out/
 
+# Notices for the statically linked libraries, read from the sources built
+# above. OpenConnect's LGPL text ships separately as lib/COPYING.LGPL; the
+# package stage appends the Go sidecar's notices.
+RUN rule='==============================================================================' && \
+    { printf 'THIRD-PARTY SOFTWARE IN THE OPENCONNECT VPN ACAP\n\n'; \
+      printf 'Apart from the app code (BSD 3-Clause, see LICENSE), lib/gp-client\n'; \
+      printf 'statically links OpenConnect %s (LGPL-2.1-or-later, full text in\n' "$OPENCONNECT_VERSION"; \
+      printf 'lib/COPYING.LGPL; for relinking see THIRD_PARTY_NOTICES.md in the\n'; \
+      printf 'GitHub repository) and the libraries below. lib/ca-bundle.crt is the\n'; \
+      printf 'Mozilla CA list as packaged by Ubuntu, under MPL-2.0 (text below).\n'; \
+      for lib in "OpenSSL ${OPENSSL_VERSION}:/src/openssl-${OPENSSL_VERSION}/LICENSE.txt" \
+                 "libxml2 ${LIBXML2_VERSION}:/src/libxml2-${LIBXML2_VERSION}/Copyright" \
+                 "zlib ${ZLIB_VERSION}:/src/zlib-${ZLIB_VERSION}/LICENSE" \
+                 "CA certificates (MPL-2.0):/usr/share/common-licenses/MPL-2.0"; do \
+          printf '\n%s\n%s\n%s\n\n' "$rule" "${lib%%:*}" "$rule"; \
+          cat "${lib#*:}" || exit 1; \
+      done; \
+      printf '\n%s\n' "$rule"; } > /opt/out/THIRD_PARTY_LICENSES.txt
+
 # The GlobalProtect client (app/client) links libopenconnect statically; kept
 # in its own step so client changes do not rebuild OpenConnect.
 COPY app/client/gp_client.c /src/client/gp_client.c
@@ -160,7 +181,9 @@ ARG ARCH
 COPY app /opt/app/
 COPY LICENSE /opt/app/LICENSE
 COPY --from=gobuilder /netstack_proxy /opt/app/lib/netstack_proxy
+COPY --from=gobuilder /tmp/netstack_licenses.txt /tmp/netstack_licenses.txt
 WORKDIR /opt/app
+RUN cat /opt/out/THIRD_PARTY_LICENSES.txt /tmp/netstack_licenses.txt > THIRD_PARTY_LICENSES.txt
 # The CA bundle is a fallback for devices without a system bundle; OpenConnect
 # prefers the camera's own when one exists.
 RUN cp /opt/out/gp-client lib/gp-client && \
@@ -171,7 +194,7 @@ RUN cp /opt/out/gp-client lib/gp-client && \
     sed -i "s/\"BUILDARCH\"/\"${ARCH}\"/" manifest.json && \
     find . -name .DS_Store -delete && \
     rm -rf netstack client && \
-    . /opt/axis/acapsdk/environment-setup* && acap-build ./
+    . /opt/axis/acapsdk/environment-setup* && acap-build ./ -a THIRD_PARTY_LICENSES.txt
 
 FROM scratch
 COPY --from=package /opt/app/*.eap /

@@ -5,6 +5,12 @@ links to its full release notes on GitHub.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## Unreleased
+
+- The package now ships `THIRD_PARTY_LICENSES.txt` with the licenses of
+  OpenSSL, libxml2, zlib, the CA bundle and every Go module in the netstack
+  sidecar, read from the sources at build time.
+
 ## 0.1.2 - 2026-11-29
 
 - Update to upstream 9.21.

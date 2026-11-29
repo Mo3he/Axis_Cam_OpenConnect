@@ -4,6 +4,10 @@ The packaging and app code in this repository is licensed under the BSD 3-Clause
 License (see `LICENSE`). The package bundles the following third-party
 components, each under its own license.
 
+The package ships the full license texts in `THIRD_PARTY_LICENSES.txt`,
+written from the built sources and Go modules at build time, plus
+`lib/COPYING.LGPL`.
+
 ## OpenConnect (libopenconnect, statically linked into `lib/gp-client`)
 
 - Project: <https://www.infradead.org/openconnect/>
