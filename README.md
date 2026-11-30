@@ -67,8 +67,7 @@ against OpenConnect's own GlobalProtect test server. Other OpenConnect protocols
 
 ### Tested on
 
-Device tests of v0.1.2 (2026-11-30) on real cameras, by the
-[device-test harness](https://github.com/Mo3he/axis-acap-standards/blob/main/STANDARD.md):
+Device tests of v0.1.2 (2026-11-30) on real cameras:
 
 | Device | AXIS OS | Architecture | Result |
 |---|---|---|---|
