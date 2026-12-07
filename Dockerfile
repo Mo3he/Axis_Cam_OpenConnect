@@ -45,7 +45,7 @@ ARG ZLIB_VERSION=1.4
 ARG ZLIB_SHA256=02dd159783677a749c04adbdd02b55b8a2bcc7e054f51b76b549199a916ad584
 # OpenSSL 3.5 is the current LTS line.
 # renovate: datasource=github-releases depName=openssl/openssl extractVersion=^openssl-(?<version>.+)$
-ARG OPENSSL_VERSION=3.5.9
+ARG OPENSSL_VERSION=3.5.10
 ARG OPENSSL_SHA256=603f5602e2eef00d77fbd429d34dcd5822bb301757a1bc9cdb24c670f1eb859a
 # renovate: datasource=gitlab-tags registryUrl=https://gitlab.gnome.org depName=GNOME/libxml2 extractVersion=^v(?<version>.+)$
 ARG LIBXML2_VERSION=2.15.4
