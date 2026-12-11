@@ -5,6 +5,10 @@ links to its full release notes on GitHub.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.1.3 - 2026-12-11
+
+- Update to upstream 9.20.
+
 ## 0.1.2 - 2026-11-29
 
 - Settings can no longer hold a line break, whoever set it (settings page,
