@@ -30,7 +30,7 @@ APP=OpenConnect_VPN
 BUILD_DIR=${BUILD_DIR:-gp-dev}
 ARCHES=${ARCHES:-aarch64}
 CAMERA_USER=${CAMERA_USER:-admin}
-SSH_OPTS=(-o ControlMaster=auto -o "ControlPath=/tmp/dev-ssh-%r@%h-%p" -o ControlPersist=30m)
+SSH_OPTS=(-o ControlMaster=auto -o 'ControlPath=/tmp/dev-ssh-%r@%h-%p' -o ControlPersist=30m)
 
 die() {
 	echo "dev.sh: $*" >&2
@@ -59,13 +59,13 @@ fetch_packages() {
 }
 
 cmd_build() {
-	[ -n "${BUILD_HOST:-}" ] || die "set BUILD_HOST (e.g. user@build-host)"
+	[ -n "${BUILD_HOST:-}" ] || die 'set BUILD_HOST (e.g. user@build-host)'
 	local start=$SECONDS
 	echo "==> Syncing to $BUILD_HOST:$BUILD_DIR"
 	sync_to_host
 	echo "==> Building $ARCHES on $BUILD_HOST"
 	remote "cd '$BUILD_DIR' && chmod +x build.sh ci/*.sh && ARCHES='$ARCHES' RUNTIME=docker ./build.sh" |
-		grep -E "^==>|newest glibc|Creating Package|error:|Error" || true
+		grep -E '^==>|newest glibc|Creating Package|error:|Error' || true
 	fetch_packages
 	ls -l "$REPO_ROOT"/releases/*.eap
 	echo "==> Built in $((SECONDS - start)) s"
@@ -87,7 +87,7 @@ cmd_deploy() {
 	need_camera
 	local eap
 	eap=$(ls -t "$REPO_ROOT"/releases/${APP}_*_aarch64.eap 2>/dev/null | head -1)
-	[ -n "$eap" ] || die "no aarch64 package in releases/; run ./dev.sh build first"
+	[ -n "$eap" ] || die 'no aarch64 package in releases/; run ./dev.sh build first'
 	echo "==> Installing $(basename "$eap") on $CAMERA"
 	CURL_TIMEOUT=300 camera -F "packfil=@$eap" "http://$CAMERA/axis-cgi/applications/upload.cgi"
 	echo

@@ -21,7 +21,7 @@ Install on a camera:
 ```sh
 PW='...'
 curl -s --digest -u "admin:$PW" 'http://DEVICE/axis-cgi/applications/control.cgi?action=stop&package=OpenConnect_VPN'
-curl -s --digest -u "admin:$PW" -F "packfil=@releases/OpenConnect_VPN_0_1_0_aarch64.eap" 'http://DEVICE/axis-cgi/applications/upload.cgi'
+curl -s --digest -u "admin:$PW" -F 'packfil=@releases/OpenConnect_VPN_0_1_0_aarch64.eap' 'http://DEVICE/axis-cgi/applications/upload.cgi'
 curl -s --digest -u "admin:$PW" 'http://DEVICE/axis-cgi/applications/control.cgi?action=start&package=OpenConnect_VPN'
 ```
 
