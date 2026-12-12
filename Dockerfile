@@ -38,8 +38,8 @@ RUN apt-get update -qq && apt-get install -y --no-install-recommends \
         ca-certificates curl xz-utils perl make pkg-config && \
     apt-get clean && rm -rf /var/lib/apt/lists/*
 
-ARG OPENCONNECT_VERSION=9.20
-ARG OPENCONNECT_SHA256=607a1c96d7615a136810a83c412a38336e987f949fc79c8547e807f5349e506a
+ARG OPENCONNECT_VERSION=9.21
+ARG OPENCONNECT_SHA256=5b32369467db6e5f317aa1ed12cfcbb81ed00bdbc765450b6bfcbdc300944a58
 # renovate: datasource=github-releases depName=madler/zlib extractVersion=^v(?<version>.+)$
 ARG ZLIB_VERSION=1.4
 ARG ZLIB_SHA256=02dd159783677a749c04adbdd02b55b8a2bcc7e054f51b76b549199a916ad584
