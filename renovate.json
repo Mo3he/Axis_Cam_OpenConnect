@@ -3,9 +3,7 @@
   "extends": [
     "config:recommended"
   ],
-  "dependencyDashboard": {
-    "enabled": true
-  },
+  "dependencyDashboard": true,
   "prConcurrentLimit": 3,
   "prHourlyLimit": 0,
   "schedule": [
