@@ -65,16 +65,7 @@ single sign-on (portal and gateway sign-in, HIP report, ESP transport) and
 against OpenConnect's own GlobalProtect test server. Other OpenConnect protocols
 (AnyConnect, Pulse, Fortinet, F5, Array) are not enabled yet.
 
-### Tested on
-
-Device tests of v0.1.2 (2026-11-30) on real cameras:
-
-| Device | AXIS OS | Architecture | Result |
-|---|---|---|---|
-| AXIS P7304 Video Encoder | 11.11.238 | armv7hf | passed |
-| AXIS P3288-LV Dome Camera | 12.11.77 | aarch64 | passed |
-| AXIS D6310 Air Quality Sensor | 13.0.114 | aarch64 | passed |
-| AXIS M3098-LV Dome Camera | 13.0.114 | aarch64 | passed |
+Tested on AXIS OS 11.11, 12.11 and 13.
 
 ## Installation
 
