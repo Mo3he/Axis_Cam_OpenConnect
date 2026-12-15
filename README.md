@@ -76,8 +76,8 @@ app's settings page.
 
 | Architecture | File |
 |---|---|
-| aarch64 | `OpenConnect_VPN_<version>_aarch64.eap` |
-| armv7hf | `OpenConnect_VPN_<version>_armv7hf.eap` |
+| aarch64 | `signed_OpenConnect_VPN_<version>_aarch64.eap` |
+| armv7hf | `signed_OpenConnect_VPN_<version>_armv7hf.eap` |
 
 ## Configuration
 
@@ -214,7 +214,8 @@ authenticated reverse proxy. `param.cgi` is used only as a fallback.
 
 - **Camera from the VPN:** the ports in `ForwardPorts` on the VPN IP forward to
   the same ports on the camera, and an inbound **SOCKS5** proxy on
-  `<vpn-ip>:1080` reaches any local camera port. Both are only reachable through
+  `<vpn-ip>:1080` reaches local camera ports, except services bound to
+  `127.0.0.1` only. Both are only reachable through
   the tunnel; the camera's own authentication still applies. The gateway's
   security policy decides what reaches the VPN IP: if some ports answer from
   the VPN (for example HTTP) while others connect and then reset (HTTPS, RTSP),
@@ -246,7 +247,7 @@ lib/gp-client (libopenconnect, GlobalProtect protocol)
    │                                        ▼
    │                          netstack_proxy (gVisor userspace TCP/IP)
    │                            ├─ <vpn-ip>:80/443/554 -> [::1] (camera; 127.0.0.1 as fallback)
-   │                            ├─ <vpn-ip>:1080 SOCKS5 -> [::1]:<any> (127.0.0.1 as fallback)
+   │                            ├─ <vpn-ip>:1080 SOCKS5 -> [::1]:<any> (127.0.0.2 as fallback)
    │                            └─ 127.0.0.1:28080 / :21080 -> through the tunnel
 OpenConnect_VPN (bridge): settings, sign-in relay, session, supervision
 ```
@@ -289,12 +290,6 @@ export BUILD_HOST=user@build-host CAMERA=camera-ip
 
 Passwords are prompted for, or taken from `CAMERA_PASS` and `SSHPASS`; nothing
 is stored in the repository.
-
-### CI
-
-Every push builds both architectures and uploads the packages as workflow
-artifacts. A nightly job checks for new OpenConnect releases, bumps the pin and
-cuts a draft release holding the unsigned packages.
 
 ## Links
 
