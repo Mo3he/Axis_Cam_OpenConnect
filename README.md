@@ -79,6 +79,10 @@ app's settings page.
 | aarch64 | `signed_OpenConnect_VPN_<version>_aarch64.eap` |
 | armv7hf | `signed_OpenConnect_VPN_<version>_armv7hf.eap` |
 
+The settings page tells when there is a newer version. For that, the browser that
+shows the page (not the camera) asks GitHub for the newest release, at most once a day
+and when you press *Check for updates*.
+
 ## Configuration
 
 Open **Apps -> OpenConnect VPN -> Open** and:
