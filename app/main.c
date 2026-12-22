@@ -79,6 +79,7 @@ typedef struct {
 static Parameter parameters[] = {
     {"Enabled", "no", FALSE, NULL},
     {"Server", "", FALSE, NULL},
+    {"Protocol", "gp", FALSE, NULL},
     {"ServerType", "portal", FALSE, NULL},
     {"Gateway", "", FALSE, NULL},
     {"Username", "", FALSE, NULL},
@@ -130,6 +131,7 @@ static char *login_needed;  /* "form" or "sso" after an unattended start needed 
 static char *pending_login; /* JSON of the form or SSO step waiting on the settings page */
 static char *sso_error;
 static gboolean esp_up;
+static gboolean dtls_up;
 
 static void set_text(char **field, const char *value) {
     g_free(*field);
@@ -175,6 +177,8 @@ static const char *param_choice(const char *name, const char *const *allowed) {
     return allowed[0];
 }
 
+/* As libopenconnect names them; the first is the default. */
+static const char *const protocols[] = {"gp", "anyconnect", "nc", "pulse", "f5", "fortinet", "array", NULL};
 static const char *const server_types[] = {"portal", "gateway", NULL};
 static const char *const reported_oses[] = {"linux", "linux-64", "win", "mac-intel", NULL};
 
@@ -325,8 +329,14 @@ static void kill_stale_sidecar(void) {
 
 /* A session belongs to one server, account and gateway choice. */
 static gchar *session_key(void) {
-    return g_strdup_printf("%s|%s|%s|%s", param("Server"), param_choice("ServerType", server_types), param("Gateway"),
-                           param("Username"));
+    const char *protocol = param_choice("Protocol", protocols);
+    gchar *key = g_strdup_printf("%s|%s|%s|%s", param("Server"), param_choice("ServerType", server_types),
+                                 param("Gateway"), param("Username"));
+    if (g_strcmp0(protocol, "gp") == 0)
+        return key; /* as version 0.1.6 saved it */
+    gchar *full = g_strdup_printf("%s|%s", protocol, key);
+    g_free(key);
+    return full;
 }
 
 static void clear_session(void) {
@@ -372,6 +382,7 @@ static void start_client(gboolean interactive);
 static void reset_session_info(void) {
     set_text(&vpn_ip, NULL);
     esp_up = FALSE;
+    dtls_up = FALSE;
     connected_mono = 0;
     connected_since = 0;
 }
@@ -552,6 +563,7 @@ static void handle_event(const char *line) {
         if (state_is("connected")) {
             state = "reconnecting";
             esp_up = FALSE;
+            dtls_up = FALSE;
             set_text(&last_error, "The connection to the gateway was lost; reconnecting.");
         }
     } else if (g_strcmp0(event, "reconnected") == 0) {
@@ -561,6 +573,8 @@ static void handle_event(const char *line) {
         }
     } else if (g_strcmp0(event, "esp") == 0) {
         esp_up = TRUE;
+    } else if (g_strcmp0(event, "dtls") == 0) {
+        dtls_up = TRUE;
     } else if (g_strcmp0(event, "exit") == 0) {
         set_text(&exit_reason, payload);
     }
@@ -842,7 +856,7 @@ static void start_client(gboolean interactive) {
     }
     if (g_access(CLIENT_BIN, X_OK) != 0) {
         state = "error";
-        set_text(&last_error, "The GlobalProtect client is missing from the package.");
+        set_text(&last_error, "The VPN client is missing from the package.");
         syslog(LOG_ERR, "%s is missing or not executable", CLIENT_BIN);
         return;
     }
@@ -855,6 +869,8 @@ static void start_client(gboolean interactive) {
     add_arg(argv, "%s", CLIENT_BIN);
     add_arg(argv, "--server");
     add_arg(argv, "%s", param("Server"));
+    add_arg(argv, "--protocol");
+    add_arg(argv, "%s", param_choice("Protocol", protocols));
     if (g_strcmp0(server_type, "gateway") == 0)
         add_arg(argv, "--gateway-only");
     if (*param("Gateway")) {
@@ -890,7 +906,7 @@ static void start_client(gboolean interactive) {
 
     if (!spawned) {
         state = "error";
-        set_text(&last_error, error ? error->message : "failed to start the GlobalProtect client");
+        set_text(&last_error, error ? error->message : "failed to start the VPN client");
         syslog(LOG_ERR, "failed to start the client: %s", error ? error->message : "unknown error");
         g_clear_error(&error);
         schedule_retry(retry_delay);
@@ -1055,7 +1071,7 @@ static gchar *status_json(void) {
 
     json_string_field(out, "state", state);
     json_string_field(out, "vpn_ip", vpn_ip);
-    json_string_field(out, "transport", state_is("connected") ? (esp_up ? "ESP (UDP)" : "SSL (TCP)") : "");
+    json_string_field(out, "transport", state_is("connected") ? (esp_up ? "ESP (UDP)" : dtls_up ? "DTLS (UDP)" : "SSL (TCP)") : "");
     number = g_strdup_printf("%" G_GINT64_FORMAT, connected_since);
     json_string_field(out, "connected_since", connected_since ? number : "");
     g_free(number);
@@ -1414,6 +1430,20 @@ static gboolean on_terminate(gpointer user_data) {
     return G_SOURCE_REMOVE;
 }
 
+/* In-place upgrades don't always register new manifest params (param.cgi then
+ * rejects the whole save); ax_parameter_add fails harmlessly if it exists. */
+static void ensure_param(const char *name, const char *fallback, const char *type) {
+    GError *error = NULL;
+    if (!ax_parameter_add(parameter_handle, name, fallback, type, &error)) {
+        g_clear_error(&error);
+        gchar *value = NULL;
+        if (!ax_parameter_get(parameter_handle, name, &value, &error))
+            syslog(LOG_WARNING, "setting %s is missing: %s", name, error ? error->message : "unknown error");
+        g_clear_error(&error);
+        g_free(value);
+    }
+}
+
 int main(void) {
     GError *error = NULL;
 
@@ -1428,6 +1458,7 @@ int main(void) {
         return EXIT_FAILURE;
     }
     param_lines_watch(parameter_handle);
+    ensure_param("Protocol", "gp", "string");
 
     for (gsize i = 0; i < G_N_ELEMENTS(parameters); i++) {
         load_parameter(&parameters[i]);

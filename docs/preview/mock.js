@@ -104,7 +104,7 @@
       },
       settings: {
         Enabled: "yes", Server: "vpn.example.invalid", Gateway: "",
-        Username: "sample-user", ServerType: "portal", ReportedOs: "linux",
+        Username: "sample-user", Protocol: "gp", ServerType: "portal", ReportedOs: "linux",
         HttpProxyPort: "28080", Socks5Port: "21080", ForwardPorts: "80,443,554",
         KeepAliveMinutes: "0", PasswordIsSet: "no", ClientCertIsSet: "no", CaIsSet: "no"
       },

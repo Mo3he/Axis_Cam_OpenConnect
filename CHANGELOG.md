@@ -24,6 +24,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 - The page tells when there is a newer version, with a link to it, and has a
   *Check for updates* button. The browser asks GitHub at most once a day.
 - The menu can be reduced to its icons, with the button at the left of the header.
+- New setting **Protocol**: besides GlobalProtect, the app can use OpenConnect's other
+  protocols: AnyConnect (Cisco, ocserv), Fortinet, F5 BIG-IP, Pulse Connect Secure,
+  Juniper Network Connect and Array Networks. For these, sign-in is with a password
+  and one-time codes; single sign-on is for GlobalProtect only. The README says which
+  were tested. Existing connections stay on GlobalProtect.
+- The state says "No answer" when the app does not answer, not "Loading" for ever.
 
 ## 0.1.6 - 2026-12-20
 

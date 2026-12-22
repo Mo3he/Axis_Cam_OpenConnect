@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: BSD-3-Clause
 
 /*
- * GlobalProtect client for the OpenConnect VPN ACAP, built on libopenconnect.
+ * VPN client for the OpenConnect VPN ACAP, built on libopenconnect. GlobalProtect
+ * unless --protocol names another protocol of OpenConnect.
  *
  * The app bridge (OpenConnect_VPN) runs this and talks to it over the
  * standard streams:
@@ -227,6 +228,9 @@ static int cmd_fd = -1;
 static int interactive;
 static char *cfg_user, *cfg_password, *cfg_cookie, *cfg_connect_url;
 static char *cfg_gateway, *cfg_pin, *tun_script;
+static int is_gp = 1; /* the protocol is GlobalProtect */
+/* Protocols other than GlobalProtect: the stored password was already given. */
+static int password_used;
 /* Password typed on the settings page, reused for the gateway's own login
  * form after a portal challenge. Memory only. */
 static char *typed_password;
@@ -317,6 +321,8 @@ static void progress_cb(void *priv, int level, const char *fmt, ...) {
             emit("reconnecting", NULL);
         else if (strstr(line, "ESP session established"))
             emit("esp", NULL);
+        else if (strstr(line, "Established DTLS connection"))
+            emit("dtls", NULL);
         else if (strstr(line, "Unexpected 512 result") || strstr(line, "Unexpected 401 result") ||
                  strstr(line, "Unexpected 403 result") || strstr(line, "Invalid username or password") ||
                  strstr(line, "Authentication failed")) {
@@ -369,6 +375,32 @@ static int select_choice(struct oc_form_opt_select *sel, const char *wanted) {
  * but it must never be answered with the account password. */
 static int is_challenge(const struct oc_auth_form *form) {
     return form->auth_id && !strcmp(form->auth_id, "_challenge");
+}
+
+/* Whether the server says that the last sign-in was refused. */
+static int says_rejected(const struct oc_auth_form *form) {
+    static const char *const words[] = {"fail", "invalid", "incorrect", "denied", "wrong", "rejected"};
+    const char *texts[] = {form->error, form->message, form->banner};
+    for (size_t i = 0; i < sizeof(texts) / sizeof(texts[0]); i++)
+        for (size_t j = 0; texts[i] && j < sizeof(words) / sizeof(words[0]); j++)
+            if (strcasestr(texts[i], words[j]))
+                return 1;
+    return 0;
+}
+
+/* AnyConnect and others: choosing another group or realm can change the form,
+ * so the server must be asked for it again. Once per choice, against a loop. */
+static int new_group(struct oc_auth_form *form) {
+    static char *asked;
+    struct oc_form_opt_select *sel = form->authgroup_opt;
+    if (is_gp || !sel || !sel->form._value || form->authgroup_selection < 0 ||
+        form->authgroup_selection >= sel->nr_choices ||
+        !strcmp(sel->form._value, sel->choices[form->authgroup_selection]->name) ||
+        (asked && !strcmp(asked, sel->form._value)))
+        return 0;
+    free(asked);
+    asked = strdup(sel->form._value);
+    return 1;
 }
 
 static const char *opt_type_name(int type) {
@@ -467,6 +499,8 @@ static int ask_user(struct oc_auth_form *form) {
             free(value);
         }
         credentials_rejected = 0;
+        if (new_group(form))
+            return OC_FORM_RESULT_NEWGROUP;
         return OC_FORM_RESULT_OK;
     }
 }
@@ -474,13 +508,26 @@ static int ask_user(struct oc_auth_form *form) {
 static int process_form_cb(void *priv, struct oc_auth_form *form) {
     (void)priv;
     int has_sso = 0, missing = 0;
-    const char *password = typed_password ? typed_password : cfg_password;
+    const char *password = typed_password && is_gp ? typed_password : cfg_password;
+    int filled = 0;
 
-    /* The portal's gateway list. */
+    /* The other protocols do not mark a one-time code prompt, so the stored
+     * password only answers the first password field of a connection. */
+    if (!is_gp && password_used) {
+        password = NULL;
+        credentials_rejected |= says_rejected(form);
+    }
+
+    /* The portal's gateway list, or the group or realm of other protocols. */
     if (form->authgroup_opt) {
         struct oc_form_opt_select *sel = form->authgroup_opt;
+        int preset = !is_gp && form->authgroup_selection >= 0 && form->authgroup_selection < sel->nr_choices
+                         ? form->authgroup_selection
+                         : 0;
         if (!select_choice(sel, cfg_gateway) && sel->nr_choices > 0)
-            sel->form._value = sel->choices[0]->name;
+            sel->form._value = sel->choices[preset]->name;
+        if (new_group(form))
+            return OC_FORM_RESULT_NEWGROUP;
     }
 
     for (struct oc_form_opt *opt = form->opts; opt; opt = opt->next) {
@@ -508,9 +555,12 @@ static int process_form_cb(void *priv, struct oc_auth_form *form) {
             break;
         case OC_FORM_OPT_PASSWORD:
             /* After a rejection the stored password is known to be wrong. */
-            if (password && *password && !credentials_rejected && !is_challenge(form))
+            if (password && *password && !credentials_rejected && !is_challenge(form)) {
                 openconnect_set_option_value(opt, password);
-            else
+                filled = 1;
+                if (!is_gp)
+                    password = NULL;
+            } else
                 missing++;
             break;
         case OC_FORM_OPT_TOKEN:
@@ -530,6 +580,8 @@ static int process_form_cb(void *priv, struct oc_auth_form *form) {
         }
         return OC_FORM_RESULT_OK; /* libopenconnect now calls open_webview_cb */
     }
+    if (filled)
+        password_used = 1;
     if (!missing)
         return OC_FORM_RESULT_OK;
     if (!interactive) {
@@ -870,8 +922,8 @@ static int hip_report(int argc, char **argv) {
 /* ── main ────────────────────────────────────────────────────────────────── */
 
 static void usage(void) {
-    fprintf(stderr, "usage: gp-client --server HOST[:PORT] --tun-script PATH [--gateway-only] [--gateway NAME]\n"
-                    "                 [--os OS] [--servercert PIN] [--cafile FILE] [--certificate FILE]\n");
+    fprintf(stderr, "usage: gp-client --server HOST[:PORT] --tun-script PATH [--protocol NAME] [--gateway-only]\n"
+                    "                 [--gateway NAME] [--os OS] [--servercert PIN] [--cafile FILE] [--certificate FILE]\n");
 }
 
 static int finish(int code) {
@@ -887,6 +939,7 @@ int main(int argc, char **argv) {
             return hip_report(argc, argv);
     }
 
+    const char *protocol = "gp";
     const char *server = NULL, *os = "linux", *cafile = NULL, *certificate = NULL;
     int gateway_only = 0;
     for (int i = 1; i < argc; i++) {
@@ -897,6 +950,8 @@ int main(int argc, char **argv) {
             break;
         else if (!strcmp(argv[i], "--server"))
             server = argv[++i];
+        else if (!strcmp(argv[i], "--protocol"))
+            protocol = argv[++i];
         else if (!strcmp(argv[i], "--gateway"))
             cfg_gateway = argv[++i];
         else if (!strcmp(argv[i], "--os"))
@@ -914,6 +969,8 @@ int main(int argc, char **argv) {
         usage();
         return 2;
     }
+
+    is_gp = !strcmp(protocol, "gp");
 
     for (;;) {
         char *arg = NULL;
@@ -945,11 +1002,13 @@ int main(int argc, char **argv) {
         return finish(1);
     }
     openconnect_set_loglevel(vpn, PRG_INFO);
-    if (openconnect_set_protocol(vpn, "gp") || openconnect_set_reported_os(vpn, os)) {
-        fprintf(stderr, "Failed to select the GlobalProtect protocol\n");
+    if (openconnect_set_protocol(vpn, protocol) || openconnect_set_reported_os(vpn, os)) {
+        fprintf(stderr, "Failed to select the protocol %s\n", protocol);
         return finish(1);
     }
-    openconnect_set_webview_callback(vpn, open_webview_cb);
+    /* The single sign-on hand-off and the host report are GlobalProtect's own. */
+    if (is_gp)
+        openconnect_set_webview_callback(vpn, open_webview_cb);
     openconnect_set_setup_tun_handler(vpn, setup_tun_cb);
     openconnect_set_reconnected_handler(vpn, reconnected_cb);
     if (cafile)
@@ -959,7 +1018,7 @@ int main(int argc, char **argv) {
 
     char self[PATH_MAX];
     ssize_t n = readlink("/proc/self/exe", self, sizeof(self) - 1);
-    if (n > 0) {
+    if (is_gp && n > 0) {
         self[n] = '\0';
         openconnect_setup_csd(vpn, getuid(), 1, self);
     }
@@ -976,7 +1035,7 @@ int main(int argc, char **argv) {
         fflush(stdout);
     } else {
         Buf url = {0};
-        buf_printf(&url, "%s%s%s", strstr(server, "://") ? "" : "https://", server, gateway_only ? "/gateway" : "");
+        buf_printf(&url, "%s%s%s", strstr(server, "://") ? "" : "https://", server, is_gp && gateway_only ? "/gateway" : "");
         int bad = openconnect_parse_url(vpn, url.s);
         free(url.s);
         if (bad) {

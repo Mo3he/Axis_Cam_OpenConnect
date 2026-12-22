@@ -42,6 +42,11 @@
           "type": "string"
         },
         {
+          "name": "Protocol",
+          "default": "gp",
+          "type": "string"
+        },
+        {
           "name": "ServerType",
           "default": "portal",
           "type": "string"

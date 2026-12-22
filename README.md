@@ -8,8 +8,9 @@
 [![Buy Me A Coffee](https://img.shields.io/badge/Buy%20Me%20A%20Coffee-FFDD00?style=flat&logo=buy-me-a-coffee&logoColor=black)](https://www.buymeacoffee.com/mo3he)
 
 An **[OpenConnect](https://www.infradead.org/openconnect/)-based VPN client that
-runs directly on Axis cameras** as an ACAP application. It currently speaks the
-GlobalProtect protocol (Palo Alto Networks GlobalProtect and Prisma Access). It
+runs directly on Axis cameras** as an ACAP application. It speaks the
+GlobalProtect protocol (Palo Alto Networks GlobalProtect and Prisma Access) and
+OpenConnect's other protocols, such as AnyConnect. It
 runs entirely in **userspace** with **no root** and no kernel TUN device, makes
 the camera reachable from your VPN, and lets the camera route its own traffic
 out through the tunnel.
@@ -62,8 +63,8 @@ address; IPv6-only tunnels are not supported.
 
 Tested against a Prisma Access (GlobalProtect) deployment with Entra ID SAML
 single sign-on (portal and gateway sign-in, HIP report, ESP transport) and
-against OpenConnect's own GlobalProtect test server. Other OpenConnect protocols
-(AnyConnect, Pulse, Fortinet, F5, Array) are not enabled yet.
+against OpenConnect's own GlobalProtect test server. What was
+tried of the other protocols is in [Other protocols](#other-protocols).
 
 Tested on AXIS OS 11.11, 12.11 and 13.
 
@@ -81,7 +82,8 @@ app's settings page.
 
 The settings page tells when there is a newer version. For that, the browser that
 shows the page (not the camera) asks GitHub for the newest release, at most once a day
-and when you press *Check for updates*.
+and when you press *Check for updates*. GitHub then sees your browser's IP address
+and the camera's address as you typed it (`Origin`, for example `http://192.168.1.50`).
 
 ## Configuration
 
@@ -142,6 +144,33 @@ camera then signs in again by itself if a stored password is all the portal
 needs; otherwise the status returns to **Sign-in required**. Ask the portal
 administrator how long the login lifetime for the camera accounts is.
 
+### Other protocols
+
+**Protocol** on the settings page chooses what the server speaks. The other
+protocols of OpenConnect are included as OpenConnect has them:
+
+| Protocol | For | Tried with this app |
+|---|---|---|
+| `gp` | GlobalProtect, Prisma Access | A Prisma Access deployment and OpenConnect's test server |
+| `anyconnect` | Cisco AnyConnect, ocserv | Sign-in, groups, one-time codes and the tunnel with ocserv. No Cisco device |
+| `fortinet` | Fortinet SSL VPN | Sign-in only, with OpenConnect's test server |
+| `f5` | F5 BIG-IP | Sign-in only, with OpenConnect's test server |
+| `nc` | Juniper Network Connect | Sign-in only, with OpenConnect's test server |
+| `pulse` | Pulse Connect Secure | Not tried |
+| `array` | Array Networks | Not tried |
+
+For these protocols:
+
+- **Server** is the VPN server's address. The choice of portal or gateway is for
+  GlobalProtect only.
+- **Group or realm** picks the group when the server offers more than one.
+- Sign-in is with a password and one-time codes. A saved password answers only the
+  first password question; the camera asks you for any code after it. Single
+  sign-on and the host information report are for GlobalProtect only.
+
+If you use one of the protocols that were not tried, please
+[tell how it went](https://github.com/Mo3he/Axis_Cam_OpenConnect/issues).
+
 ### Keep-alive
 
 A gateway also ends a session that carries no traffic for its idle timeout
@@ -194,9 +223,10 @@ this certificate** to pin it (`ServerCert`).
 | Parameter | Default | Description |
 |---|---|---|
 | `Enabled` | `no` | Connects when set to `yes`. |
+| `Protocol` | `gp` | `gp`, `anyconnect`, `nc`, `pulse`, `f5`, `fortinet` or `array`. See [Other protocols](#other-protocols). |
 | `Server` | empty | Portal or gateway address. |
 | `ServerType` | `portal` | `portal`, or `gateway` to skip the portal. |
-| `Gateway` | empty | Preferred gateway from the portal's list. |
+| `Gateway` | empty | Preferred gateway from the portal's list, or the group or realm of another protocol. |
 | `Username` | empty | Account name. |
 | `Password` | empty | Optional stored password for unattended sign-in. Write-only. |
 | `ServerCert` | empty | Trusted server certificate pin, for example `pin-sha256:...`. |

@@ -107,31 +107,36 @@
   </section>
 
   <section class="view" data-view="settings" hidden>
-    <div class="title"><h1>Settings</h1><span class="sub">The camera as a GlobalProtect client</span></div>
+    <div class="title"><h1>Settings</h1><span class="sub">The camera as a VPN client</span></div>
     <div class="toolbar sticky">
       <button class="primary" id="save" type="button">Save &amp; Connect</button>
       <div class="msg" id="savestatus" role="status"></div>
     </div>
     <div class="card">
-      <h2>Portal</h2>
+      <h2>Server</h2>
       <div class="row">
         <label for="Enabled">Enable VPN connection</label>
         <div class="help"></div>
         <div class="field"><input type="checkbox" id="Enabled"></div>
       </div>
       <div class="row">
-        <label for="Server">Portal or gateway address</label>
+        <label for="Protocol">Protocol</label>
+        <div class="help" id="protocolHelp"></div>
+        <div class="field"><select id="Protocol"><option value="gp">GlobalProtect (Palo Alto Networks)</option><option value="anyconnect">AnyConnect (Cisco, ocserv)</option><option value="fortinet">Fortinet (FortiGate)</option><option value="f5">F5 BIG-IP</option><option value="pulse">Pulse Connect Secure (Ivanti)</option><option value="nc">Juniper Network Connect</option><option value="array">Array Networks</option></select></div>
+      </div>
+      <div class="row">
+        <label for="Server" id="serverLabel">Portal or gateway address</label>
         <div class="help"></div>
         <div class="field"><input id="Server" type="text" placeholder="vpn.example.com" spellcheck="false" autocomplete="off"></div>
       </div>
-      <div class="row">
+      <div class="row" id="serverTypeRow">
         <label for="ServerType">Connect to</label>
         <div class="help"></div>
         <div class="field"><select id="ServerType"><option value="portal">Portal (recommended)</option><option value="gateway">Gateway directly</option></select></div>
       </div>
       <div class="row">
-        <label for="Gateway">Preferred gateway</label>
-        <div class="help">Optional. Gateway name or address from the portal's list.</div>
+        <label for="Gateway" id="gatewayLabel">Preferred gateway</label>
+        <div class="help" id="gatewayHelp">Optional. Gateway name or address from the portal's list.</div>
         <div class="field"><input id="Gateway" type="text" placeholder="first gateway the portal offers" spellcheck="false" autocomplete="off"></div>
       </div>
       <div class="row">
@@ -208,7 +213,7 @@
     var PARAM_CGI = '/axis-cgi/param.cgi';
     var LOG_URL = '/axis-cgi/admin/systemlog.cgi?appname=' + APP;
     var TEXT_FIELDS = ['Server', 'Gateway', 'Username', 'ServerCert', 'HttpProxyPort', 'Socks5Port', 'ForwardPorts', 'KeepAliveMinutes'];
-    var SELECT_FIELDS = ['ServerType', 'ReportedOs'];
+    var SELECT_FIELDS = ['Protocol', 'ServerType', 'ReportedOs'];
     var CHECK_FIELDS = ['Enabled'];
     var SECRET_FIELDS = ['Password'];
     var logBox = document.getElementById('log-box');
@@ -429,9 +434,12 @@
 
     function pollStatus() {
         fetch('api/status?_=' + Date.now(), { cache: 'no-store', credentials: 'same-origin' })
-            .then(function (r) { return r.ok ? r.json() : null; })
-            .then(function (j) { if (j) renderStatus(j); })
-            .catch(function () {});
+            .then(function (r) { return r.ok ? r.json() : Promise.reject(); })
+            .then(renderStatus)
+            .catch(function () {
+                $('banner').className = 'state disconnected';
+                $('state').textContent = 'No answer';
+            });
     }
 
     // Logs
@@ -497,15 +505,28 @@
                 return fetch(PARAM_CGI, { method: 'POST', credentials: 'same-origin',
                                           headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: cgi })
                     .then(function (r) { return r.text(); })
-                    .then(function (t) { if (!/ok/i.test(t)) throw new Error('could not write settings'); return t; });
+                    .then(function (t) { if (!/^OK/.test(t.trim())) throw new Error('could not write settings'); return t; });
             });
     }
+
+    function showProtocol() {
+        var gp = $('Protocol').value === 'gp';
+        show($('serverTypeRow'), gp);
+        $('serverLabel').textContent = gp ? 'Portal or gateway address' : 'Server address';
+        $('gatewayLabel').textContent = gp ? 'Preferred gateway' : 'Group or realm';
+        $('gatewayHelp').textContent = gp ? 'Optional. Gateway name or address from the portal\'s list.'
+            : 'Optional. Needed when the server asks for a group or realm and its first choice is not the right one.';
+        $('Gateway').placeholder = gp ? 'first gateway the portal offers' : 'the server\'s own choice';
+        $('protocolHelp').textContent = gp ? '' : 'Password and one-time code sign-ins only: single sign-on in the browser and host checks are for GlobalProtect.';
+    }
+    $('Protocol').addEventListener('change', showProtocol);
 
     function loadSettings() {
         return readSettings().then(function (v) {
             TEXT_FIELDS.forEach(function (n) { if (typeof v[n] === 'string') $(n).value = v[n]; });
             SELECT_FIELDS.forEach(function (n) { if (v[n]) $(n).value = v[n]; });
             CHECK_FIELDS.forEach(function (n) { $(n).checked = v[n] === 'yes'; });
+            showProtocol();
             SECRET_FIELDS.forEach(function (n) {
                 $(n).value = '';
                 $(n).placeholder = v[n + 'IsSet'] === 'yes' ? 'stored (leave empty to keep)' : 'not stored';
