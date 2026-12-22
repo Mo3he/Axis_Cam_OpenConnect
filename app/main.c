@@ -1158,6 +1158,21 @@ static const char *store_pem(const char *path, const char *body, gsize length, c
     return NULL;
 }
 
+/* Required on every POST. HTML forms cannot set custom headers, and a
+ * cross-origin fetch that does needs a CORS preflight, which the camera's web
+ * server rejects, so other sites cannot change settings with an admin's
+ * session. */
+#define ACTION_HEADER "X-OpenConnect-Action"
+
+static gboolean has_action_header(const char *headers, gsize length) {
+    gchar *lower = g_ascii_strdown(headers, (gssize)length);
+    gchar *wanted = g_ascii_strdown("\r\n" ACTION_HEADER ":", -1);
+    gboolean found = strstr(lower, wanted) != NULL;
+    g_free(wanted);
+    g_free(lower);
+    return found;
+}
+
 static void send_response(GOutputStream *out, const char *status, const char *content_type, const char *body) {
     gchar *response = g_strdup_printf("HTTP/1.1 %s\r\n"
                                       "Content-Type: %s\r\n"
@@ -1273,7 +1288,11 @@ static gboolean on_api_request(GSocketService *service, GSocketConnection *conne
         const char *body = request->str + header_length;
         gsize body_length = MIN(request->len - header_length, content_length);
 
-        if (is_get && g_strcmp0(endpoint, "settings") == 0) {
+        if (is_post && !has_action_header(request->str, (gsize)header_length)) {
+            syslog(LOG_WARNING, "rejected POST without %s header", ACTION_HEADER);
+            send_response(out, "403 Forbidden", "application/json",
+                          "{\"error\":\"missing " ACTION_HEADER " header\"}");
+        } else if (is_get && g_strcmp0(endpoint, "settings") == 0) {
             gchar *json = settings_json();
             send_response(out, "200 OK", "application/json", json);
             g_free(json);

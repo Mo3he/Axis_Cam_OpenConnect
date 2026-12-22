@@ -5,6 +5,13 @@ links to its full release notes on GitHub.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## Unreleased
+
+- **Security:** another website could change the app's settings through the
+  browser of somebody who was logged in to the camera. Changes now need the
+  header `X-OpenConnect-Action`, which other websites can't send. Scripts that change
+  settings through `api/` must send it too, with any value.
+
 ## 0.1.6 - 2026-12-20
 
 - Update to upstream 9.21.
