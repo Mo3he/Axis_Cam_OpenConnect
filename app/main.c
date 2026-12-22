@@ -1431,7 +1431,7 @@ int main(void) {
 
     for (gsize i = 0; i < G_N_ELEMENTS(parameters); i++) {
         load_parameter(&parameters[i]);
-        if (!ax_parameter_register_callback(parameter_handle, parameters[i].name, on_parameter_changed, NULL, &error)) {
+        if (!param_lines_register(parameter_handle, parameters[i].name, on_parameter_changed, NULL, &error)) {
             syslog(LOG_WARNING, "callback for %s failed: %s", parameters[i].name,
                    error ? error->message : "unknown error");
         }
