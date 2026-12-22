@@ -1,274 +1,204 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>OpenConnect VPN</title>
-    <style>
-        :root {
-            --bg:#0f1117; --surface:#181b23; --surface2:#1e2230; --border:#262a35;
-            --text:#e4e6ed; --muted:#8b8fa3; --accent:#2e2d2d;
-            --green:#22c55e; --yellow:#f59e0b; --red:#ef4444; --radius:10px;
-            --mono:'SF Mono',SFMono-Regular,Consolas,Menlo,monospace;
-        }
-        [data-theme="light"] {
-            --bg:#f5f6f8; --surface:#fff; --surface2:#f0f1f4; --border:#e0e3e8;
-            --text:#1a1a2e; --muted:#6b7084;
-        }
-        * { box-sizing:border-box; margin:0; padding:0; }
-        body { font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
-               background:var(--bg); color:var(--text); padding:20px; font-size:14px;
-               max-width:720px; margin:0 auto; line-height:1.5; }
-        .header { display:flex; align-items:center; justify-content:space-between; margin-bottom:20px; }
-        .header h1 { font-size:18px; font-weight:700; }
-        .theme-btn { background:var(--surface); border:1px solid var(--border); color:var(--muted);
-                     cursor:pointer; border-radius:8px; padding:6px; display:flex; }
-        .theme-btn svg { width:16px; height:16px; }
-        .card { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius);
-                padding:20px; margin-bottom:14px; }
-        .card-title { font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.6px;
-                      color:var(--muted); margin-bottom:14px; }
-        .status-banner { display:flex; align-items:center; gap:12px; padding:14px 16px;
-                         border-radius:8px; margin-bottom:16px; }
-        .status-banner.connected { background:rgba(34,197,94,.1); border:1px solid rgba(34,197,94,.2); }
-        .status-banner.connecting { background:rgba(245,158,11,.1); border:1px solid rgba(245,158,11,.2); }
-        .status-banner.disconnected { background:rgba(239,68,68,.1); border:1px solid rgba(239,68,68,.2); }
-        .status-banner.idle { background:var(--surface); border:1px solid var(--border); }
-        .dot { width:10px; height:10px; border-radius:50%; flex-shrink:0; }
-        .status-banner.connected .dot { background:var(--green); box-shadow:0 0 0 3px rgba(34,197,94,.2); }
-        .status-banner.connecting .dot { background:var(--yellow); box-shadow:0 0 0 3px rgba(245,158,11,.2); animation:pulse 1.5s infinite; }
-        .status-banner.disconnected .dot { background:var(--red); box-shadow:0 0 0 3px rgba(239,68,68,.2); }
-        .status-banner.idle .dot { background:var(--muted); }
-        @keyframes pulse { 0%,100%{opacity:1;} 50%{opacity:.4;} }
-        .status-text { font-size:14px; font-weight:600; flex:1; }
-        .status-banner.connected .status-text { color:var(--green); }
-        .status-banner.connecting .status-text { color:var(--yellow); }
-        .status-banner.disconnected .status-text { color:var(--red); }
-        .info-grid { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
-        .info-item { background:var(--surface2); border-radius:8px; padding:12px 14px; }
-        .info-label { font-size:11px; font-weight:600; text-transform:uppercase; letter-spacing:.4px;
-                      color:var(--muted); margin-bottom:4px; }
-        .info-value { font-size:14px; font-weight:600; font-family:var(--mono); word-break:break-all; }
-        .notice { margin-top:12px; padding:12px 14px; border-radius:8px; font-size:12.5px; }
-        .notice.err { background:rgba(239,68,68,.08); border:1px solid rgba(239,68,68,.25); color:var(--red); }
-        .notice.warn { background:rgba(245,158,11,.08); border:1px solid rgba(245,158,11,.25); }
-        .notice code { font-family:var(--mono); word-break:break-all; }
-        .settings-form { display:flex; flex-direction:column; gap:12px; }
-        .settings-row { display:flex; flex-direction:column; gap:4px; }
-        .settings-label { font-size:11px; font-weight:600; text-transform:uppercase; letter-spacing:.4px; color:var(--muted); }
-        .settings-input, textarea.settings-input, select.settings-input { background:var(--surface2); border:1px solid var(--border);
-            border-radius:6px; color:var(--text); font-size:13px; font-family:var(--mono); padding:8px 10px; width:100%; outline:none; }
-        textarea.settings-input { min-height:90px; resize:vertical; }
-        .settings-input:focus { border-color:var(--muted); }
-        .settings-hint { font-size:11px; color:var(--muted); }
-        .settings-hint code { font-family:var(--mono); }
-        .row2 { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
-        .row3 { display:grid; grid-template-columns:1fr 1fr 1fr; gap:10px; }
-        .check { display:flex; align-items:center; gap:8px; font-size:13px; }
-        .settings-actions { display:flex; justify-content:flex-end; align-items:center; gap:10px; margin-top:4px; }
-        .save-btn { background:var(--accent); color:#fff; border:none; border-radius:6px; padding:8px 18px;
-                    font-size:13px; font-weight:600; cursor:pointer; }
-        .save-btn.secondary { background:transparent; color:var(--text); border:1px solid var(--border); }
-        .save-btn:disabled { opacity:.5; cursor:default; }
-        .link-btn { background:none; border:none; color:var(--muted); font-size:11px; cursor:pointer; text-decoration:underline; padding:0; }
-        .save-status { font-size:12px; color:var(--muted); }
-        .save-status.ok { color:var(--green); } .save-status.err { color:var(--red); }
-        details summary { cursor:pointer; font-size:12px; font-weight:600; color:var(--muted); margin:4px 0; }
-        details[open] summary { margin-bottom:12px; }
-        .hidden { display:none !important; }
-        .log-controls { display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; }
-        .log-toggle { font-size:12px; color:var(--muted); background:none; border:none; cursor:pointer; font-weight:600; }
-        .log-box { background:var(--surface2); border:1px solid var(--border); border-radius:8px; padding:14px;
-                   max-height:360px; overflow-y:auto; font-family:var(--mono); font-size:11.5px; line-height:1.7;
-                   color:var(--muted); white-space:pre-wrap; word-break:break-all; }
-        .log-line .msg-err { color:var(--red); } .log-line .msg-warn { color:var(--yellow); }
-        .log-line .msg-ok { color:var(--green); } .log-line .ts { opacity:.6; }
-        .refresh-bar { display:flex; align-items:center; justify-content:center; gap:6px; padding:8px;
-                       font-size:11px; color:var(--muted); }
-        @media (max-width:520px){ body{padding:14px;} .info-grid,.row2,.row3{grid-template-columns:1fr;} }
-        .steps { margin:4px 0 0 18px; display:flex; flex-direction:column; gap:6px; font-size:13px; }
-        .bookmarklet { display:inline-block; padding:4px 10px; border:1px dashed var(--muted); border-radius:6px;
-                       color:var(--text); text-decoration:none; font-weight:600; font-size:12px; cursor:grab; }
-        .login-message { font-size:13px; white-space:pre-wrap; }
-    </style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OpenConnect VPN</title>
+<link rel="stylesheet" href="style.css">
+<script src="page.js"></script>
+<style>
+  .hidden { display: none !important; }
+  .login-message { white-space: pre-wrap; margin-bottom: 12px; }
+  .login-field { max-width: 480px; margin-bottom: 12px; }
+  .login-field label { display: block; font-weight: 600; margin-bottom: 4px; }
+  .login-field select { width: 100%; }
+  .steps { margin: 0 0 12px; padding-left: 20px; }
+  .steps li { margin-bottom: 8px; }
+  .bookmarklet { display: inline-block; padding: 2px 10px; border: 1px dashed var(--field-border); border-radius: var(--radius); font-weight: 600; text-decoration: none; cursor: grab; }
+  #loginSso textarea { margin: 6px 0 10px; }
+  #loginCard .toolbar { margin-bottom: 0; }
+  code { font-family: var(--mono); overflow-wrap: anywhere; }
+</style>
 </head>
 <body>
-    <div class="header">
-        <h1>OpenConnect VPN</h1>
-        <button class="theme-btn" id="themeToggle" aria-label="Toggle theme">
-            <svg id="iconSun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
-            <svg id="iconMoon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:none"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
-        </button>
-    </div>
+  <header>
+    <span class="app">OpenConnect VPN</span>
+    <span id="banner" class="state connecting" role="status"><span class="dot"></span><span id="state" class="text">Loading...</span></span>
+    <button id="theme" type="button" title="Light or dark" aria-label="Light or dark"></button>
+  </header>
+  <nav>
+    <a href="#connection" data-icon="connection">Connection</a>
+    <a href="#settings" data-icon="settings">Settings</a>
+    <a href="#log" data-icon="log">Log</a>
+    <a href="https://github.com/Mo3he/Axis_Cam_OpenConnect" class="source" data-icon="source" target="_blank" rel="noopener">Source and licenses</a>
+  </nav>
 
-    <div id="banner" class="status-banner idle">
-        <span class="dot"></span><span id="state" class="status-text">Loading...</span>
-        <button class="save-btn secondary" id="reconnect" type="button">Reconnect now</button>
+  <main class="page">
+  <section class="view" data-view="connection">
+    <div class="title"><h1>Connection</h1><span class="sub">Refreshed every 4 seconds</span></div>
+    <div class="toolbar">
+      <button id="reconnect" type="button">Reconnect now</button>
     </div>
-
+    <div class="notice bad hidden" id="err"></div>
+    <div class="notice hidden" id="warn"></div>
+    <div class="notice hidden" id="untrusted">
+      <div><strong>Server certificate not trusted.</strong> <span id="untrustedReason"></span></div>
+      <div>Pin: <code id="untrustedPin"></code></div>
+      <div class="help">Only trust this if the fingerprint matches your portal's certificate. Alternatively, upload the issuing CA under <a href="#settings">Settings</a>.</div>
+      <div class="toolbar"><button class="primary" id="trustPin" type="button">Trust this certificate</button><span class="err" id="pinStatus" role="status"></span></div>
+    </div>
     <div class="card" id="loginCard">
-        <div class="card-title">Sign-in</div>
-        <div id="loginIdle" class="settings-form">
-            <div class="login-message" id="loginInfo">Sign in here when the portal needs a one-time code or single sign-on. The camera keeps the gateway session and reconnects on its own until the gateway ends it.</div>
-            <div class="settings-actions" style="justify-content:flex-start;">
-                <button class="save-btn" id="signIn" type="button">Sign in</button>
-                <span class="save-status" id="sessionInfo"></span>
-            </div>
-        </div>
+      <h2>Sign-in</h2>
+      <div id="loginIdle">
+          <div class="login-message" id="loginInfo">Sign in here when the portal needs a one-time code or single sign-on. The camera keeps the gateway session and reconnects on its own until the gateway ends it.</div>
+          <div class="toolbar">
+              <button class="primary" id="signIn" type="button">Sign in</button>
+              <span class="msg" id="sessionInfo"></span>
+          </div>
+      </div>
 
-        <form id="loginForm" class="settings-form hidden" autocomplete="off">
-            <div class="login-message" id="lfBanner"></div>
-            <div class="login-message" id="lfMessage"></div>
-            <div class="notice err hidden" id="lfError"></div>
-            <div class="settings-form" id="lfFields"></div>
-            <div class="settings-actions">
-                <button class="save-btn secondary" id="lfCancel" type="button">Cancel</button>
-                <button class="save-btn" id="lfSubmit" type="submit">Continue</button>
-            </div>
-        </form>
+      <form id="loginForm" class="hidden" autocomplete="off">
+          <div class="login-message" id="lfBanner"></div>
+          <div class="login-message" id="lfMessage"></div>
+          <div class="notice bad hidden" id="lfError"></div>
+          <div id="lfFields"></div>
+          <div class="toolbar">
+              <button id="lfCancel" type="button">Cancel</button>
+              <button class="primary" id="lfSubmit" type="submit">Continue</button>
+          </div>
+      </form>
 
-        <div id="loginSso" class="settings-form hidden">
-            <div class="login-message" id="ssoIntro">The portal uses single sign-on. Complete it in your browser:</div>
-            <ol class="steps">
-                <li><button class="save-btn" id="ssoOpen" type="button">Open the sign-in page</button> (opens in a new tab)</li>
-                <li>Sign in there, including any MFA prompt.</li>
-                <li>When the portal says the sign-in is complete, click the <a class="bookmarklet" id="bookmarklet" href="#">Send to camera</a> bookmark in that tab. Create it once by dragging the button to your bookmarks bar (show the bar with Ctrl+Shift+B, or Cmd+Shift+B on a Mac).</li>
-            </ol>
-            <div class="settings-hint">Without the bookmark: on the final page, copy the <code>globalprotectcallback:</code> link, or view the page source and copy all of it, then paste it here.</div>
-            <textarea class="settings-input" id="ssoPaste" placeholder="Paste the final page or link here"></textarea>
-            <div class="notice err hidden" id="ssoError"></div>
-            <div class="settings-actions">
-                <button class="save-btn secondary" id="ssoCancel" type="button">Cancel</button>
-                <button class="save-btn" id="ssoSubmit" type="button">Send</button>
-            </div>
-        </div>
+      <div id="loginSso" class="hidden">
+          <div class="login-message" id="ssoIntro">The portal uses single sign-on. Complete it in your browser:</div>
+          <ol class="steps">
+              <li><button class="primary" id="ssoOpen" type="button">Open the sign-in page</button> (opens in a new tab)</li>
+              <li>Sign in there, including any MFA prompt.</li>
+              <li>When the portal says the sign-in is complete, click the <a class="bookmarklet" id="bookmarklet" href="#">Send to camera</a> bookmark in that tab. Create it once by dragging the button to your bookmarks bar (show the bar with Ctrl+Shift+B, or Cmd+Shift+B on a Mac).</li>
+          </ol>
+          <div class="help">Without the bookmark: on the final page, copy the <code>globalprotectcallback:</code> link, or view the page source and copy all of it, then paste it here.</div>
+          <textarea id="ssoPaste" placeholder="Paste the final page or link here"></textarea>
+          <div class="notice bad hidden" id="ssoError"></div>
+          <div class="toolbar">
+              <button id="ssoCancel" type="button">Cancel</button>
+              <button class="primary" id="ssoSubmit" type="button">Send</button>
+          </div>
+      </div>
     </div>
-
     <div class="card">
-        <div class="card-title">Connection</div>
-        <div class="info-grid">
-            <div class="info-item"><div class="info-label">VPN IP</div><div class="info-value" id="ip">-</div></div>
-            <div class="info-item"><div class="info-label">Transport</div><div class="info-value" id="transport">-</div></div>
-            <div class="info-item"><div class="info-label">Connected since</div><div class="info-value" id="since">-</div></div>
-            <div class="info-item"><div class="info-label">Next attempt</div><div class="info-value" id="retry">-</div></div>
-        </div>
-        <div class="notice err hidden" id="err"></div>
-        <div class="notice warn hidden" id="warn"></div>
-        <div class="notice warn hidden" id="untrusted">
-            <div><strong>Server certificate not trusted.</strong> <span id="untrustedReason"></span></div>
-            <div style="margin:6px 0;">Pin: <code id="untrustedPin"></code></div>
-            <div class="settings-hint" style="margin-bottom:8px;">Only trust this if the fingerprint matches your portal's certificate. Alternatively, upload the issuing CA under Advanced.</div>
-            <button class="save-btn" id="trustPin" type="button">Trust this certificate</button>
-        </div>
+      <h2>State</h2>
+      <dl class="facts">
+        <div><dt>VPN IP</dt><dd id="ip">-</dd></div>
+        <div><dt>Transport</dt><dd id="transport">-</dd></div>
+        <div><dt>Connected since</dt><dd id="since">-</dd></div>
+        <div><dt>Next attempt</dt><dd id="retry">-</dd></div>
+      </dl>
     </div>
-
     <div class="card">
-        <div class="card-title">Access</div>
-        <div class="info-grid">
-            <div class="info-item"><div class="info-label">Reach camera from VPN</div><div class="info-value" id="reach">-</div></div>
-            <div class="info-item"><div class="info-label">Inbound SOCKS5 (from VPN)</div><div class="info-value" id="insocks">-</div></div>
-            <div class="info-item"><div class="info-label">Outbound HTTP proxy</div><div class="info-value" id="httpproxy">http://127.0.0.1:28080</div></div>
-            <div class="info-item"><div class="info-label">Outbound SOCKS5</div><div class="info-value" id="outsocks">127.0.0.1:21080</div></div>
-        </div>
-        <div class="settings-hint" style="margin-top:10px;">The forwarded ports on the VPN IP reach the camera. Set the camera's global HTTP proxy to the outbound proxy to route its own traffic through the VPN.</div>
+      <h2>Access</h2>
+      <dl class="facts">
+        <div><dt>Reach camera from VPN<small>The forwarded ports on the VPN IP go to the camera</small></dt><dd id="reach">-</dd></div>
+        <div><dt>Inbound SOCKS5<small>From the VPN</small></dt><dd id="insocks">-</dd></div>
+        <div><dt>Outbound HTTP proxy<small>Set it as the camera's global HTTP proxy to send its traffic through the VPN</small></dt><dd id="httpproxy">http://127.0.0.1:28080</dd></div>
+        <div><dt>Outbound SOCKS5</dt><dd id="outsocks">127.0.0.1:21080</dd></div>
+      </dl>
     </div>
+  </section>
 
+  <section class="view" data-view="settings" hidden>
+    <div class="title"><h1>Settings</h1><span class="sub">The camera as a GlobalProtect client</span></div>
+    <div class="toolbar sticky">
+      <button class="primary" id="save" type="button">Save &amp; Connect</button>
+      <div class="msg" id="savestatus" role="status"></div>
+    </div>
     <div class="card">
-        <div class="card-title">Settings</div>
-        <div class="settings-form">
-            <label class="check"><input type="checkbox" id="Enabled"> Enable VPN connection</label>
-            <div class="row2">
-                <div class="settings-row">
-                    <label class="settings-label" for="Server">Portal or gateway address</label>
-                    <input class="settings-input" id="Server" type="text" placeholder="vpn.example.com" autocomplete="off" spellcheck="false">
-                </div>
-                <div class="settings-row">
-                    <label class="settings-label" for="ServerType">Connect to</label>
-                    <select class="settings-input" id="ServerType">
-                        <option value="portal">Portal (recommended)</option>
-                        <option value="gateway">Gateway directly</option>
-                    </select>
-                </div>
-            </div>
-            <div class="settings-row">
-                <label class="settings-label" for="Gateway">Preferred gateway (optional)</label>
-                <input class="settings-input" id="Gateway" type="text" placeholder="first gateway the portal offers" autocomplete="off" spellcheck="false">
-                <span class="settings-hint">Gateway name or address from the portal's list.</span>
-            </div>
-            <div class="row2">
-                <div class="settings-row">
-                    <label class="settings-label" for="Username">Username</label>
-                    <input class="settings-input" id="Username" type="text" autocomplete="off" spellcheck="false">
-                </div>
-                <div class="settings-row">
-                    <label class="settings-label" for="Password">Password (optional) <button class="link-btn" type="button" data-clear="Password">clear</button></label>
-                    <input class="settings-input" id="Password" type="password" autocomplete="new-password" placeholder="not stored">
-                </div>
-            </div>
-            <span class="settings-hint">Store the password only if the portal asks for nothing else: the camera can then sign in again by itself after the gateway ends a session. With a one-time code or single sign-on, leave it empty and use Sign in above.</span>
-
-            <details>
-                <summary>Advanced</summary>
-                <div class="settings-form">
-                    <div class="settings-row">
-                        <label class="settings-label" for="ServerCert">Trusted server certificate pin (optional)</label>
-                        <input class="settings-input" id="ServerCert" type="text" placeholder="pin-sha256:..." autocomplete="off" spellcheck="false">
-                        <span class="settings-hint">Accept a self-signed or privately issued portal certificate by its fingerprint.</span>
-                    </div>
-                    <div class="settings-row">
-                        <label class="settings-label" for="ReportedOs">Client OS reported to the portal</label>
-                        <select class="settings-input" id="ReportedOs">
-                            <option value="linux">Linux (AXIS OS is Linux-based)</option>
-                            <option value="linux-64">Linux 64-bit</option>
-                            <option value="win">Windows</option>
-                            <option value="mac-intel">macOS</option>
-                        </select>
-                        <span class="settings-hint">Change only if the portal does not admit Linux clients. The host information (HIP) report always describes the camera itself: model, serial number, AXIS OS version and network interfaces.</span>
-                    </div>
-                    <div class="row2">
-                        <div class="settings-row">
-                            <label class="settings-label" for="certFile">Client certificate + key (PEM) <button class="link-btn" type="button" id="certRemove">remove</button></label>
-                            <input type="file" id="certFile" accept=".pem,.key,text/plain" style="font-size:12px;color:var(--muted);">
-                            <span class="settings-hint" id="certState">not set</span>
-                        </div>
-                        <div class="settings-row">
-                            <label class="settings-label" for="caFile">Extra CA certificate (PEM) <button class="link-btn" type="button" id="caRemove">remove</button></label>
-                            <input type="file" id="caFile" accept=".pem,text/plain" style="font-size:12px;color:var(--muted);">
-                            <span class="settings-hint" id="caState">not set</span>
-                        </div>
-                    </div>
-                    <div class="row3">
-                        <div class="settings-row"><label class="settings-label" for="HttpProxyPort">HTTP proxy port</label><input class="settings-input" id="HttpProxyPort" type="text" placeholder="28080" autocomplete="off"></div>
-                        <div class="settings-row"><label class="settings-label" for="Socks5Port">SOCKS5 port</label><input class="settings-input" id="Socks5Port" type="text" placeholder="21080" autocomplete="off"></div>
-                        <div class="settings-row"><label class="settings-label" for="ForwardPorts">Forwarded ports</label><input class="settings-input" id="ForwardPorts" type="text" placeholder="80,443,554" autocomplete="off" spellcheck="false"></div>
-                    </div>
-                    <div class="settings-row" style="margin-top:10px;">
-                        <label class="settings-label" for="KeepAliveMinutes">Keep-alive (minutes, 0 = off)</label>
-                        <input class="settings-input" id="KeepAliveMinutes" type="text" inputmode="numeric" placeholder="0" autocomplete="off" style="max-width:120px;">
-                        <span class="settings-hint">Sends a DNS query through the tunnel at this interval so the gateway's idle timeout does not end the session. This overrides your VPN administrator's idle policy, so only turn it on if they agree. It does not extend the gateway's maximum login lifetime.</span>
-                    </div>
-                </div>
-            </details>
-
-            <div class="settings-actions">
-                <span class="save-status" id="savestatus"></span>
-                <button class="save-btn" id="save" type="button">Save &amp; Connect</button>
-            </div>
-        </div>
+      <h2>Portal</h2>
+      <div class="row">
+        <label for="Enabled">Enable VPN connection</label>
+        <div class="help"></div>
+        <div class="field"><input type="checkbox" id="Enabled"></div>
+      </div>
+      <div class="row">
+        <label for="Server">Portal or gateway address</label>
+        <div class="help"></div>
+        <div class="field"><input id="Server" type="text" placeholder="vpn.example.com" spellcheck="false" autocomplete="off"></div>
+      </div>
+      <div class="row">
+        <label for="ServerType">Connect to</label>
+        <div class="help"></div>
+        <div class="field"><select id="ServerType"><option value="portal">Portal (recommended)</option><option value="gateway">Gateway directly</option></select></div>
+      </div>
+      <div class="row">
+        <label for="Gateway">Preferred gateway</label>
+        <div class="help">Optional. Gateway name or address from the portal's list.</div>
+        <div class="field"><input id="Gateway" type="text" placeholder="first gateway the portal offers" spellcheck="false" autocomplete="off"></div>
+      </div>
+      <div class="row">
+        <label for="Username">Username</label>
+        <div class="help"></div>
+        <div class="field"><input id="Username" type="text" spellcheck="false" autocomplete="off"></div>
+      </div>
+      <div class="row">
+        <label for="Password">Password</label>
+        <div class="help">Optional. Store it only if the portal asks for nothing else: the camera can then sign in again by itself after the gateway ends a session. With a one-time code or single sign-on, leave it empty and use Sign in under <a href="#connection">Connection</a>.</div>
+        <div class="field"><div class="with-button"><input id="Password" type="password" placeholder="not stored" autocomplete="new-password"><button type="button" data-clear="Password">Clear</button></div></div>
+      </div>
     </div>
-
     <div class="card">
-        <div class="log-controls">
-            <div class="card-title" style="margin-bottom:0;">Service Log</div>
-            <button class="log-toggle" id="log-scroll-btn">Scroll to bottom</button>
-        </div>
-        <div class="log-box" id="log-box">Loading logs...</div>
+      <h2>Certificates</h2>
+      <div class="row">
+        <label for="ServerCert">Trusted server certificate pin</label>
+        <div class="help">Optional. Accept a self-signed or privately issued portal certificate by its fingerprint.</div>
+        <div class="field"><input id="ServerCert" type="text" placeholder="pin-sha256:..." spellcheck="false" autocomplete="off"></div>
+      </div>
+      <div class="row">
+        <label for="certFile">Client certificate and key</label>
+        <div class="help">A PEM file. Now: <span id="certState">not set</span></div>
+        <div class="field"><div class="with-button"><input type="file" id="certFile" accept=".pem,.key,text/plain"><button type="button" id="certRemove">Remove</button></div></div>
+      </div>
+      <div class="row">
+        <label for="caFile">Extra CA certificate</label>
+        <div class="help">A PEM file. Now: <span id="caState">not set</span></div>
+        <div class="field"><div class="with-button"><input type="file" id="caFile" accept=".pem,text/plain"><button type="button" id="caRemove">Remove</button></div></div>
+      </div>
+      <div class="row">
+        <label for="ReportedOs">Client OS reported to the portal</label>
+        <div class="help">Change only if the portal does not admit Linux clients. The host information (HIP) report always describes the camera itself: model, serial number, AXIS OS version and network interfaces.</div>
+        <div class="field"><select id="ReportedOs"><option value="linux">Linux (AXIS OS is Linux-based)</option><option value="linux-64">Linux 64-bit</option><option value="win">Windows</option><option value="mac-intel">macOS</option></select></div>
+      </div>
     </div>
+    <div class="card">
+      <h2>Ports</h2>
+      <div class="row">
+        <label for="ForwardPorts">Forwarded ports</label>
+        <div class="help">The camera's ports that are reachable over the VPN.</div>
+        <div class="field"><input id="ForwardPorts" type="text" placeholder="80,443,554" spellcheck="false" autocomplete="off"></div>
+      </div>
+      <div class="row">
+        <label for="HttpProxyPort">HTTP proxy port</label>
+        <div class="help">For the camera's global proxy and MQTT.</div>
+        <div class="field"><input id="HttpProxyPort" type="text" placeholder="28080" autocomplete="off"></div>
+      </div>
+      <div class="row">
+        <label for="Socks5Port">SOCKS5 port</label>
+        <div class="help">For ACAP apps.</div>
+        <div class="field"><input id="Socks5Port" type="text" placeholder="21080" autocomplete="off"></div>
+      </div>
+      <div class="row">
+        <label for="KeepAliveMinutes">Keep-alive</label>
+        <div class="help">Minutes, 0 = off. Sends a DNS query through the tunnel at this interval so the gateway's idle timeout does not end the session. This overrides your VPN administrator's idle policy, so only turn it on if they agree. It does not extend the gateway's maximum login lifetime.</div>
+        <div class="field"><input id="KeepAliveMinutes" type="text" placeholder="0" inputmode="numeric" autocomplete="off"></div>
+      </div>
+    </div>
+  </section>
 
-    <div class="refresh-bar">
-        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
-        <span>Auto-refresh every 4s</span>
+  <section class="view" data-view="log" hidden>
+    <div class="title"><h1>Log</h1><span class="sub">Refreshed every 4 seconds</span></div>
+    <div class="toolbar">
+      <button id="log-scroll-btn" type="button">Scroll to bottom</button>
     </div>
+    <div class="log-box" id="log-box" tabindex="0">Loading logs...</div>
+  </section>
+  </main>
 
 <script>
 (function () {
@@ -287,6 +217,7 @@
     var ssoUrl = '';
     var signInRequested = false;
     var autoSignInUntil = 0;
+    var attentionUntil = 0;
     var LOGIN_INFO = 'Sign in here when the portal needs a one-time code or single sign-on. The camera keeps the gateway session and reconnects on its own until the gateway ends it.';
 
     function $(id) { return document.getElementById(id); }
@@ -300,25 +231,11 @@
             }); });
     }
 
-    // Theme
-    var root = document.documentElement, sun = $('iconSun'), moon = $('iconMoon');
-    function applyTheme(t) {
-        if (t === 'light') { root.setAttribute('data-theme', 'light'); sun.style.display = 'none'; moon.style.display = 'block'; }
-        else { root.removeAttribute('data-theme'); sun.style.display = 'block'; moon.style.display = 'none'; }
-    }
-    var stored = localStorage.getItem('oc-theme');
-    if (stored) applyTheme(stored);
-    else if (window.matchMedia('(prefers-color-scheme: light)').matches) applyTheme('light');
-    $('themeToggle').addEventListener('click', function () {
-        var next = root.getAttribute('data-theme') === 'light' ? 'dark' : 'light';
-        localStorage.setItem('oc-theme', next); applyTheme(next);
-    });
-
     // Status
     var LABELS = {
         connected: 'Connected', connecting: 'Connecting...', reconnecting: 'Connection lost, reconnecting...',
         starting: 'Starting...', disconnected: 'Disconnected, retrying', disabled: 'Disabled',
-        waiting_config: 'Waiting for configuration', awaiting_input: 'Waiting for you to sign in below',
+        waiting_config: 'Waiting for configuration', awaiting_input: 'Waiting for you to sign in',
         login_required: 'Sign-in required', auth_failed: 'Authentication failed',
         cert_untrusted: 'Server certificate not trusted', error: 'Error'
     };
@@ -331,6 +248,12 @@
 
     function renderStatus(j) {
         lastStatus = j;
+        if (j.state === 'waiting_config') openFirst('settings');
+        // Right after a save the portal may need a person: show what it asks.
+        if (Date.now() < attentionUntil && (j.state === 'awaiting_input' || j.state === 'cert_untrusted')) {
+            attentionUntil = 0;
+            openView('connection');
+        }
         // Saving from this page means someone is here: if the portal turns out
         // to need a person (SSO, one-time code), start the sign-in right away.
         if (j.state === 'login_required' && Date.now() < autoSignInUntil) {
@@ -340,7 +263,7 @@
         } else if (j.state === 'connected' || j.state === 'awaiting_input') {
             autoSignInUntil = 0;
         }
-        $('banner').className = 'status-banner ' + bannerClass(j.state);
+        $('banner').className = 'state ' + bannerClass(j.state);
         $('state').textContent = LABELS[j.state] || j.state;
         var ip = j.vpn_ip || '';
         $('ip').textContent = ip || '-';
@@ -349,7 +272,7 @@
         $('retry').textContent = j.retry_in ? ('in ' + j.retry_in + ' s') : '-';
         $('err').textContent = j.last_error || '';
         show($('err'), Boolean(j.last_error) && j.state !== 'cert_untrusted' && j.state !== 'awaiting_input');
-        $('warn').textContent = j.warning ? ('Outbound ' + j.warning + '. Choose another port under Advanced.') : '';
+        $('warn').textContent = j.warning ? ('Outbound ' + j.warning + '. Choose another port under Settings.') : '';
         show($('warn'), Boolean(j.warning));
         show($('untrusted'), Boolean(j.untrusted_pin));
         $('untrustedPin').textContent = j.untrusted_pin || '';
@@ -402,9 +325,8 @@
         var focus = null;
         (login.fields || []).forEach(function (f) {
             var row = document.createElement('div');
-            row.className = 'settings-row';
+            row.className = 'login-field';
             var label = document.createElement('label');
-            label.className = 'settings-label';
             label.textContent = (f.label || f.name).replace(/:\s*$/, '');
             var input;
             if (f.type === 'select') {
@@ -422,7 +344,6 @@
                 input.autocomplete = f.type === 'token' ? 'one-time-code' : 'off';
                 if (f.type === 'token') input.inputMode = 'numeric';
             }
-            input.className = 'settings-input';
             input.name = f.name;
             input.id = 'lf_' + f.name;
             label.htmlFor = input.id;
@@ -514,6 +435,8 @@
     // Logs
     $('log-scroll-btn').addEventListener('click', function () { logBox.scrollTop = logBox.scrollHeight; autoScroll = true; });
     logBox.addEventListener('scroll', function () { autoScroll = logBox.scrollHeight - logBox.scrollTop - logBox.clientHeight < 40; });
+    // A hidden box cannot scroll: go to the newest line when the log is opened.
+    document.querySelector('[data-view="log"]').addEventListener('viewshown', () => { logBox.scrollTop = logBox.scrollHeight; autoScroll = true; });
     function classify(msg) {
         if (/error|fail|panic|fatal|rejected|denied/i.test(msg)) return 'msg-err';
         if (/warn|timeout|retry|reconnect/i.test(msg)) return 'msg-warn';
@@ -592,7 +515,7 @@
 
     function setSaveStatus(text, isError, isOk) {
         var st = $('savestatus');
-        st.className = 'save-status' + (isError ? ' err' : (isOk ? ' ok' : ''));
+        st.className = 'msg' + (isError ? ' err' : (isOk ? ' ok' : ''));
         st.textContent = text;
     }
 
@@ -637,6 +560,7 @@
                 $('certFile').value = ''; $('caFile').value = '';
                 setSaveStatus('Saved. Connecting...', false, true);
                 autoSignInUntil = Date.now() + 20000;
+                attentionUntil = Date.now() + 30000;
                 loadSettings(); setTimeout(pollStatus, 1500);
             })
             .catch(function (e) { setSaveStatus('Error: ' + (e && e.message ? e.message : 'save failed'), true); })
@@ -662,8 +586,8 @@
     $('trustPin').addEventListener('click', function () {
         if (!lastStatus || !lastStatus.untrusted_pin) return;
         writeSettings({ ServerCert: lastStatus.untrusted_pin })
-            .then(function () { setSaveStatus('Certificate pinned. Connecting...', false, true); loadSettings(); setTimeout(pollStatus, 1500); })
-            .catch(function () { setSaveStatus('Could not save the pin', true); });
+            .then(function () { $('pinStatus').textContent = ''; setSaveStatus('Certificate pinned. Connecting...', false, true); loadSettings(); setTimeout(pollStatus, 1500); })
+            .catch(function () { $('pinStatus').textContent = 'Could not save the pin'; });
     });
 
     $('reconnect').addEventListener('click', function () {
@@ -676,6 +600,5 @@
     setInterval(pollLogs, 4000);
 })();
 </script>
-<footer style="text-align:center;font-size:12px;opacity:.7;margin:24px 0 16px">Source code and licenses: <a href="https://github.com/Mo3he/Axis_Cam_OpenConnect" target="_blank" rel="noopener" style="color:inherit">github.com/Mo3he/Axis_Cam_OpenConnect</a></footer>
 </body>
 </html>
