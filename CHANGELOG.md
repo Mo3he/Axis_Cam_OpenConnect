@@ -28,7 +28,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
   protocols: AnyConnect (Cisco, ocserv), Fortinet, F5 BIG-IP, Pulse Connect Secure,
   Juniper Network Connect and Array Networks. For these, sign-in is with a password
   and one-time codes; single sign-on is for GlobalProtect only. The README says which
-  were tested. Existing connections stay on GlobalProtect.
+  were tested. Existing connections stay on GlobalProtect. If a server wants single
+  sign-on, the page says that the app can't do it and lets you choose another group.
+  The groups are shown once in every sign-in, also when one is saved.
 - The state says "No answer" when the app does not answer, not "Loading" for ever.
 
 ## 0.1.6 - 2026-12-20

@@ -231,6 +231,12 @@ static char *cfg_gateway, *cfg_pin, *tun_script;
 static int is_gp = 1; /* the protocol is GlobalProtect */
 /* Protocols other than GlobalProtect: the stored password was already given. */
 static int password_used;
+/* The group picked while signing in, used instead of the saved one, and the
+ * answer it came with: the server sends the form again for another group. */
+static char *picked_group;
+static char *carried_answer;
+static int groups_shown; /* a person saw the server's groups in this sign-in */
+static const char *form_note; /* shown instead of the server's message */
 /* Password typed on the settings page, reused for the gateway's own login
  * form after a portal challenge. Memory only. */
 static char *typed_password;
@@ -380,7 +386,7 @@ static int is_challenge(const struct oc_auth_form *form) {
 /* Whether the server says that the last sign-in was refused. */
 static int says_rejected(const struct oc_auth_form *form) {
     static const char *const words[] = {"fail", "invalid", "incorrect", "denied", "wrong", "rejected"};
-    const char *texts[] = {form->error, form->message, form->banner};
+    const char *texts[] = {form->error, form->message};
     for (size_t i = 0; i < sizeof(texts) / sizeof(texts[0]); i++)
         for (size_t j = 0; texts[i] && j < sizeof(words) / sizeof(words[0]); j++)
             if (strcasestr(texts[i], words[j]))
@@ -431,7 +437,7 @@ static int ask_user(struct oc_auth_form *form) {
     buf_str(&b, ",\"banner\":");
     buf_json(&b, form->banner);
     buf_str(&b, ",\"message\":");
-    buf_json(&b, form->message);
+    buf_json(&b, form_note ? form_note : form->message);
     buf_str(&b, ",\"error\":");
     buf_json(&b, form->error ? form->error
                              : (credentials_rejected ? "The portal rejected the credentials. Try again." : ""));
@@ -488,8 +494,13 @@ static int ask_user(struct oc_auth_form *form) {
             if (!value)
                 continue;
             if (opt->type == OC_FORM_OPT_SELECT) {
-                select_choice((struct oc_form_opt_select *)opt, value);
-            } else {
+                struct oc_form_opt_select *sel = (struct oc_form_opt_select *)opt;
+                if (select_choice(sel, value) && sel == form->authgroup_opt) {
+                    free(picked_group);
+                    picked_group = strdup(opt->_value);
+                }
+            } else if (*value || opt->type != OC_FORM_OPT_PASSWORD || !opt->_value) {
+                /* A blank password leaves the saved one that is filled in. */
                 openconnect_set_option_value(opt, value);
                 if (opt->type == OC_FORM_OPT_PASSWORD && *value && !challenge) {
                     free(typed_password);
@@ -499,21 +510,48 @@ static int ask_user(struct oc_auth_form *form) {
             free(value);
         }
         credentials_rejected = 0;
-        if (new_group(form))
+        if (new_group(form)) {
+            free(carried_answer);
+            carried_answer = strdup(arg);
             return OC_FORM_RESULT_NEWGROUP;
+        }
         return OC_FORM_RESULT_OK;
     }
 }
 
-static int process_form_cb(void *priv, struct oc_auth_form *form) {
-    (void)priv;
+/* Single sign-on of a protocol other than GlobalProtect, which the app can't
+ * do: another group may still take a password. */
+static int refuse_sso(struct oc_auth_form *form) {
+    int result = OC_FORM_RESULT_CANCELLED;
+    exit_reason = "sso_unsupported";
+    if (form->authgroup_opt && form->authgroup_opt->nr_choices > 1) {
+        if (!interactive) {
+            emit("login_required", "sso_group");
+            exit_reason = "login_required";
+        } else {
+            form_note = "This group uses single sign-on in the browser, which this app can only do with "
+                        "GlobalProtect. Choose another group.";
+            groups_shown = 1;
+            result = ask_user(form);
+            form_note = NULL;
+            if (result == OC_FORM_RESULT_NEWGROUP)
+                exit_reason = NULL;
+            else
+                result = OC_FORM_RESULT_CANCELLED;
+        }
+    }
+    return result;
+}
+
+/* carried: the answer given before the server sent this form for another group. */
+static int process_form(struct oc_auth_form *form, const char *carried) {
     int has_sso = 0, missing = 0;
     const char *password = typed_password && is_gp ? typed_password : cfg_password;
     int filled = 0;
 
     /* The other protocols do not mark a one-time code prompt, so the stored
      * password only answers the first password field of a connection. */
-    if (!is_gp && password_used) {
+    if (!is_gp && password_used && !carried) {
         password = NULL;
         credentials_rejected |= says_rejected(form);
     }
@@ -524,7 +562,7 @@ static int process_form_cb(void *priv, struct oc_auth_form *form) {
         int preset = !is_gp && form->authgroup_selection >= 0 && form->authgroup_selection < sel->nr_choices
                          ? form->authgroup_selection
                          : 0;
-        if (!select_choice(sel, cfg_gateway) && sel->nr_choices > 0)
+        if (!select_choice(sel, picked_group) && !select_choice(sel, cfg_gateway) && sel->nr_choices > 0)
             sel->form._value = sel->choices[preset]->name;
         if (new_group(form))
             return OC_FORM_RESULT_NEWGROUP;
@@ -533,6 +571,20 @@ static int process_form_cb(void *priv, struct oc_auth_form *form) {
     for (struct oc_form_opt *opt = form->opts; opt; opt = opt->next) {
         if (opt->flags & OC_FORM_OPT_IGNORE)
             continue;
+        if (carried && (opt->type == OC_FORM_OPT_TEXT || opt->type == OC_FORM_OPT_PASSWORD) && opt->name) {
+            char *value = form_value(carried, opt->name);
+            int given = value && *value;
+            if (given)
+                openconnect_set_option_value(opt, value);
+            free(value);
+            if (given) {
+                if (opt->type == OC_FORM_OPT_PASSWORD) {
+                    password_used = 1;
+                    password = NULL;
+                }
+                continue;
+            }
+        }
         switch (opt->type) {
         case OC_FORM_OPT_SSO_TOKEN:
         case OC_FORM_OPT_SSO_USER:
@@ -571,6 +623,8 @@ static int process_form_cb(void *priv, struct oc_auth_form *form) {
         }
     }
 
+    if (has_sso && !is_gp)
+        return refuse_sso(form);
     if (has_sso) {
         sso_form = form;
         if (!interactive) {
@@ -580,9 +634,15 @@ static int process_form_cb(void *priv, struct oc_auth_form *form) {
         }
         return OC_FORM_RESULT_OK; /* libopenconnect now calls open_webview_cb */
     }
+    int used_before = password_used;
     if (filled)
         password_used = 1;
-    if (!missing)
+    /* Other protocols: whoever signs in gets to see the groups once, also when
+     * all fields are known. A server may ask for the group in a form of its own. */
+    int choose = interactive && !is_gp && !groups_shown && form->authgroup_opt && form->authgroup_opt->nr_choices > 1;
+    if (choose)
+        groups_shown = 1;
+    if (!missing && !choose)
         return OC_FORM_RESULT_OK;
     if (!interactive) {
         if (credentials_rejected) {
@@ -593,7 +653,22 @@ static int process_form_cb(void *priv, struct oc_auth_form *form) {
         }
         return OC_FORM_RESULT_CANCELLED;
     }
-    return ask_user(form);
+    if (choose && filled)
+        form_note = "Choose the group. Leave the password empty to use the saved one.";
+    int result = ask_user(form);
+    form_note = NULL;
+    if (result == OC_FORM_RESULT_NEWGROUP)
+        password_used = used_before; /* this form was not sent */
+    return result;
+}
+
+static int process_form_cb(void *priv, struct oc_auth_form *form) {
+    (void)priv;
+    char *carried = carried_answer;
+    carried_answer = NULL;
+    int result = process_form(form, carried);
+    free(carried);
+    return result;
 }
 
 /* Text between <tag> and </tag>, e.g. from the portal's final SAML page. */

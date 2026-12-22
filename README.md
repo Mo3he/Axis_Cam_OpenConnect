@@ -165,7 +165,9 @@ For these protocols:
   GlobalProtect only.
 - **Group or realm** picks the group when the server offers more than one.
 - Sign-in is with a password and one-time codes. A saved password answers only the
-  first password question; the camera asks you for any code after it. Single
+  first password question; the camera asks you for any code after it. While
+  signing in you can choose another group than the saved one; the setting stays as it
+  is. Single
   sign-on and the host information report are for GlobalProtect only.
 
 If you use one of the protocols that were not tried, please

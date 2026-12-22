@@ -127,7 +127,7 @@ static char *untrusted_pin;
 static char *untrusted_reason;
 static char *proxy_warning;
 static char *exit_reason;
-static char *login_needed;  /* "form" or "sso" after an unattended start needed a person */
+static char *login_needed;  /* "form", "sso" or "sso_group" after an unattended start needed a person */
 static char *pending_login; /* JSON of the form or SSO step waiting on the settings page */
 static char *sso_error;
 static gboolean esp_up;
@@ -733,12 +733,23 @@ static void on_client_exit(GPid pid, gint status, gpointer user_data) {
         syslog(LOG_WARNING, "portal rejected the single sign-on result; not retrying");
         return;
     }
+    if (g_strcmp0(reason, "sso_unsupported") == 0) {
+        state = "auth_failed";
+        set_text(&last_error, "The server wants single sign-on in the browser. This app can do that only with "
+                              "GlobalProtect. Ask the VPN administrator for a group or account that signs in "
+                              "with a password.");
+        syslog(LOG_WARNING, "the server wants single sign-on, which the app can't do for this protocol; not retrying");
+        return;
+    }
     if (g_strcmp0(reason, "login_required") == 0 || g_strcmp0(reason, "cancelled") == 0) {
         state = "login_required";
         if (g_strcmp0(reason, "cancelled") == 0)
             set_text(&last_error, "The sign-in was cancelled or not completed in time.");
         else if (g_strcmp0(login_needed, "sso") == 0)
             set_text(&last_error, "The portal uses single sign-on. Click Sign in to complete it in your browser.");
+        else if (g_strcmp0(login_needed, "sso_group") == 0)
+            set_text(&last_error, "This group uses single sign-on in the browser, which the app can do only with "
+                                  "GlobalProtect. Click Sign in to choose another group.");
         else
             set_text(&last_error, "The portal asks for more than the stored credentials (for example a one-time "
                                   "code). Click Sign in.");
@@ -869,8 +880,11 @@ static void start_client(gboolean interactive) {
     add_arg(argv, "%s", CLIENT_BIN);
     add_arg(argv, "--server");
     add_arg(argv, "%s", param("Server"));
+    const char *protocol = param_choice("Protocol", protocols);
+    if (g_strcmp0(protocol, param("Protocol")) != 0)
+        syslog(LOG_WARNING, "unknown Protocol \"%s\"; using %s", param("Protocol"), protocol);
     add_arg(argv, "--protocol");
-    add_arg(argv, "%s", param_choice("Protocol", protocols));
+    add_arg(argv, "%s", protocol);
     if (g_strcmp0(server_type, "gateway") == 0)
         add_arg(argv, "--gateway-only");
     if (*param("Gateway")) {

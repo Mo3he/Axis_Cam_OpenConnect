@@ -105,6 +105,8 @@ RUN curl -fsSL -o libxml2.tar.xz \
 # copies). The *_LIBS overrides name the archives outright: the SDK's $CC
 # carries -L<sysroot>/usr/lib, which would otherwise win over $DEPS/lib and pull
 # in e.g. libxml2.so. The isoc23 shim is linked last; see native/isoc23_compat.c.
+# library.c is changed in one line (named in THIRD_PARTY_NOTICES.md): without it,
+# single sign-on starts even when the form handler cancelled or chose another group.
 COPY native/isoc23_compat.c /src/isoc23_compat.c
 RUN curl -fsSL -o openconnect.tar.gz \
         "https://www.infradead.org/openconnect/download/openconnect-$OPENCONNECT_VERSION.tar.gz" && \
@@ -114,6 +116,8 @@ RUN curl -fsSL -o openconnect.tar.gz \
     $CC $CFLAGS -std=gnu11 -c /src/isoc23_compat.c -o /src/isoc23_compat.o && \
     "$AR" rcs "$DEPS/lib/libisoc23compat.a" /src/isoc23_compat.o && \
     cd "openconnect-$OPENCONNECT_VERSION" && \
+    sed -i 's/^\tif (do_sso) {$/\tif (do_sso \&\& ret == OC_FORM_RESULT_OK) {/' library.c && \
+    grep -q 'if (do_sso && ret == OC_FORM_RESULT_OK) {' library.c && \
     export PKG_CONFIG='pkg-config --static' PKG_CONFIG_PATH= PKG_CONFIG_SYSROOT_DIR= \
            PKG_CONFIG_LIBDIR="$DEPS/lib/pkgconfig" \
            OPENSSL_CFLAGS="-I$DEPS/include" \
@@ -139,7 +143,8 @@ RUN rule='======================================================================
     { printf 'THIRD-PARTY SOFTWARE IN THE OPENCONNECT VPN ACAP\n\n'; \
       printf 'Apart from the app code (BSD 3-Clause, see LICENSE), lib/gp-client\n'; \
       printf 'statically links OpenConnect %s (LGPL-2.1-or-later, full text in\n' "$OPENCONNECT_VERSION"; \
-      printf 'lib/COPYING.LGPL; for relinking see THIRD_PARTY_NOTICES.md in the\n'; \
+      printf 'lib/COPYING.LGPL; changed by this app on 2026-12-22: library.c starts\n'; \
+      printf 'single sign-on only for an accepted form; for relinking see THIRD_PARTY_NOTICES.md in the\n'; \
       printf 'GitHub repository) and the libraries below. lib/ca-bundle.crt is the\n'; \
       printf 'Mozilla CA list as packaged by Ubuntu, under MPL-2.0 (text below).\n'; \
       for lib in "OpenSSL $OPENSSL_VERSION:/src/openssl-$OPENSSL_VERSION/LICENSE.txt" \

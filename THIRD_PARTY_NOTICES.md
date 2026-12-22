@@ -13,8 +13,11 @@ written from the built sources and Go modules at build time, plus
 - Project: <https://www.infradead.org/openconnect/>
 - Copyright (C) David Woodhouse and the OpenConnect contributors.
 - License: **LGPL-2.1-or-later** (full text shipped as `lib/COPYING.LGPL`).
+- Changed by this app (2026-12-22): one line of `library.c`, so that single sign-on
+  starts only when the sign-in form was accepted. The `sed` command that changes it
+  is in the [Dockerfile](Dockerfile).
 - Version: see `OPENCONNECT_VERSION` in the `Dockerfile`.
-- Built unmodified from the release tarball
+- Built, apart from that line, from the release tarball
   `https://www.infradead.org/openconnect/download/openconnect-<version>.tar.gz`
   (SHA-256 pinned in the `Dockerfile`) and linked statically into `gp-client`,
   whose source (`app/client/gp_client.c`) is part of this repository. As
