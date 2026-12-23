@@ -33,6 +33,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
   sign-on, the page says that the app can't do it and lets you choose another group.
   The groups are shown once in every sign-in, also when one is saved.
 - The state says "No answer" when the app does not answer, not "Loading" for ever.
+- Asked to stop while it was still starting, as right after an update, the app
+  could miss that and stop only after up to 90 seconds. It now stops at once.
 
 ## 0.1.6 - 2026-12-20
 

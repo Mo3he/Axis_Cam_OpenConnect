@@ -1469,6 +1469,14 @@ int main(void) {
     GError *error = NULL;
 
     openlog(APP_NAME, LOG_PID, LOG_USER);
+
+    /* First, before a library installs GLib's signal handler: a stop that arrives
+     * while the app starts (AXIS OS restarts it right after an install) waits for
+     * the main loop. Added later, it was lost, and AXIS OS killed the app after 90 s. */
+    main_loop = g_main_loop_new(NULL, FALSE);
+    g_unix_signal_add(SIGTERM, on_terminate, NULL);
+    g_unix_signal_add(SIGINT, on_terminate, NULL);
+
     signal(SIGPIPE, SIG_IGN);
     g_mkdir_with_parents(STATE_DIR, 0755);
 
@@ -1491,10 +1499,6 @@ int main(void) {
     }
     load_device_info();
     applied_session_key = session_key();
-
-    main_loop = g_main_loop_new(NULL, FALSE);
-    g_unix_signal_add(SIGTERM, on_terminate, NULL);
-    g_unix_signal_add(SIGINT, on_terminate, NULL);
 
     start_api_server();
     start_client(FALSE);
