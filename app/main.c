@@ -672,6 +672,10 @@ static void on_client_exit(GPid pid, gint status, gpointer user_data) {
     (void)user_data;
     g_spawn_close_pid(pid);
     client_pid = -1;
+    /* While signing in the client has no handler for these signals yet, so a
+     * stop asked for by this app ends it by the signal: not a crash. */
+    gboolean stopped = kill_timer && WIFSIGNALED(status) &&
+                       (WTERMSIG(status) == SIGTERM || WTERMSIG(status) == SIGUSR1);
     if (kill_timer) {
         g_source_remove(kill_timer);
         kill_timer = 0;
@@ -693,8 +697,11 @@ static void on_client_exit(GPid pid, gint status, gpointer user_data) {
     gint64 session = connected_mono ? now_mono() - connected_mono : 0;
     reset_session_info();
     const char *reason = exit_reason ? exit_reason : "error";
-    syslog(LOG_INFO, "client exited (%s, status %d) after %" G_GINT64_FORMAT " s connected", reason,
-           WIFEXITED(status) ? WEXITSTATUS(status) : -1, session);
+    if (stopped && !exit_reason)
+        syslog(LOG_INFO, "client stopped while connecting");
+    else
+        syslog(LOG_INFO, "client exited (%s, status %d) after %" G_GINT64_FORMAT " s connected", reason,
+               WIFEXITED(status) ? WEXITSTATUS(status) : -1, session);
 
     /* A session that held is a fresh start, whatever ended it. */
     if (session >= STABLE_SESSION_S) {
