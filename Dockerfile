@@ -107,6 +107,8 @@ RUN curl -fsSL -o libxml2.tar.xz \
 # in e.g. libxml2.so. The isoc23 shim is linked last; see native/isoc23_compat.c.
 # library.c is changed in one line (named in THIRD_PARTY_NOTICES.md): without it,
 # single sign-on starts even when the form handler cancelled or chose another group.
+# That makes library.c newer than the tarball's version.c, and make would then write
+# a new version.c that says "v9.21-unknown" (no git here), so version.c is touched.
 COPY native/isoc23_compat.c /src/isoc23_compat.c
 RUN curl -fsSL -o openconnect.tar.gz \
         "https://www.infradead.org/openconnect/download/openconnect-$OPENCONNECT_VERSION.tar.gz" && \
@@ -118,6 +120,7 @@ RUN curl -fsSL -o openconnect.tar.gz \
     cd "openconnect-$OPENCONNECT_VERSION" && \
     sed -i 's/^\tif (do_sso) {$/\tif (do_sso \&\& ret == OC_FORM_RESULT_OK) {/' library.c && \
     grep -q 'if (do_sso && ret == OC_FORM_RESULT_OK) {' library.c && \
+    touch version.c && \
     export PKG_CONFIG='pkg-config --static' PKG_CONFIG_PATH= PKG_CONFIG_SYSROOT_DIR= \
            PKG_CONFIG_LIBDIR="$DEPS/lib/pkgconfig" \
            OPENSSL_CFLAGS="-I$DEPS/include" \
@@ -167,6 +170,13 @@ RUN . /opt/axis/acapsdk/environment-setup* && \
         "$DEPS/lib/libz.a" "$DEPS/lib/libisoc23compat.a" -lm -ldl -lpthread && \
     "$STRIP" /opt/out/gp-client && \
     ls -l /opt/out
+
+# OpenConnect sends this version to the server: fail the build if it is not exactly
+# the upstream one.
+RUN if ! tr '\0' '\n' < /opt/out/gp-client | grep -axF "v$OPENCONNECT_VERSION"; then \
+        echo "gp-client does not report v$OPENCONNECT_VERSION but:" >&2; \
+        tr '\0' '\n' < /opt/out/gp-client | grep -aE '^v[0-9]+\.[0-9]+' >&2; exit 1; \
+    fi
 
 # Fail the build rather than ship a binary the oldest supported AXIS OS cannot load.
 RUN . /opt/axis/acapsdk/environment-setup* && \
