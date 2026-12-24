@@ -5,9 +5,8 @@ links to its full release notes on GitHub.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.1.8 - 2026-12-24
+## Unreleased
 
-- Update to upstream 9.20.
 - The VPN server now sees OpenConnect's version as `v9.21` instead of `v9.21-unknown`.
 
 ## 0.1.7 - 2026-12-23
