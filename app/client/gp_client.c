@@ -322,6 +322,14 @@ static void progress_cb(void *priv, int level, const char *fmt, ...) {
         fprintf(out, "%s%s\n", line[0] == '@' ? " " : "", line);
         fflush(out);
 
+        /* The tunnel goes on over TLS without its UDP part, or is about to set
+         * up UDP again; "esp" and "dtls" say when it is back. */
+        int udp_only = strstr(line, "DTLS Dead Peer") || strstr(line, "DTLS rekey due") ||
+                       strstr(line, "ESP detected dead peer") || strstr(line, "DTLS handshake failed");
+        if (udp_only || strstr(line, "Got CONNECT response"))
+            emit("udp_down", NULL);
+        if (udp_only)
+            continue;
         if (strstr(line, "detected dead peer") || !strncmp(line, "Packet receive error", 20) ||
             strstr(line, "rekey due"))
             emit("reconnecting", NULL);

@@ -107,6 +107,8 @@ RUN curl -fsSL -o libxml2.tar.xz \
 # in e.g. libxml2.so. The isoc23 shim is linked last; see native/isoc23_compat.c.
 # library.c is changed in one line (named in THIRD_PARTY_NOTICES.md): without it,
 # single sign-on starts even when the form handler cancelled or chose another group.
+# openssl-dtls.c too: without it, AnyConnect's UDP keeps the key of the first
+# connection after a reconnect, and the server drops its packets.
 # That makes library.c newer than the tarball's version.c, and make would then write
 # a new version.c that says "v9.21-unknown" (no git here), so version.c is touched.
 COPY native/isoc23_compat.c /src/isoc23_compat.c
@@ -120,6 +122,8 @@ RUN curl -fsSL -o openconnect.tar.gz \
     cd "openconnect-$OPENCONNECT_VERSION" && \
     sed -i 's/^\tif (do_sso) {$/\tif (do_sso \&\& ret == OC_FORM_RESULT_OK) {/' library.c && \
     grep -q 'if (do_sso && ret == OC_FORM_RESULT_OK) {' library.c && \
+    sed -i '0,/^\tif (!vpninfo->dtls_ctx) {$/s//\tif (!vpninfo->dtls_ctx || use_psk_neg) {\n\t\tSSL_CTX_free(vpninfo->dtls_ctx);/' openssl-dtls.c && \
+    grep -A1 'if (!vpninfo->dtls_ctx || use_psk_neg) {' openssl-dtls.c | grep -q SSL_CTX_free && \
     touch version.c && \
     export PKG_CONFIG='pkg-config --static' PKG_CONFIG_PATH= PKG_CONFIG_SYSROOT_DIR= \
            PKG_CONFIG_LIBDIR="$DEPS/lib/pkgconfig" \

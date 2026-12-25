@@ -571,6 +571,9 @@ static void handle_event(const char *line) {
             mark_connected();
             syslog(LOG_INFO, "tunnel re-established");
         }
+    } else if (g_strcmp0(event, "udp_down") == 0) {
+        esp_up = FALSE;
+        dtls_up = FALSE;
     } else if (g_strcmp0(event, "esp") == 0) {
         esp_up = TRUE;
     } else if (g_strcmp0(event, "dtls") == 0) {

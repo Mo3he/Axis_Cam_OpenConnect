@@ -8,6 +8,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 ## Unreleased
 
 - The VPN server now sees OpenConnect's version as `v9.21` instead of `v9.21-unknown`.
+- AnyConnect: UDP comes back after a lost connection. Before, the tunnel went on over
+  TCP only until the next new connection.
+- The status shows the transport that is really used: when UDP stops working while the
+  VPN stays up, it says *SSL (TCP)*.
+  Before, it could stay on *Connection lost, reconnecting* although the VPN worked.
 
 ## 0.1.7 - 2026-12-23
 
