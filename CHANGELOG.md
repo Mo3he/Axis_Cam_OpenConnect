@@ -5,8 +5,9 @@ links to its full release notes on GitHub.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## Unreleased
+## 0.1.8 - 2026-12-25
 
+- Changes to the app; still upstream 9.21.
 - The VPN server now sees OpenConnect's version as `v9.21` instead of `v9.21-unknown`.
 - AnyConnect: UDP comes back after a lost connection. Before, the tunnel went on over
   TCP only until the next new connection.
