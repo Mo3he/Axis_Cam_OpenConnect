@@ -4,12 +4,12 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>OpenConnect VPN for Axis Devices</title>
-  <meta name="description" content="Connect an Axis device to a GlobalProtect or Prisma Access VPN using OpenConnect, with portal sign-in handled through the app.">
+  <meta name="description" content="Connect an Axis device to a GlobalProtect or Prisma Access VPN with OpenConnect, with sign-in handled in the app. AnyConnect and other protocols are included.">
   <link rel="canonical" href="https://axis.mohome.net/Axis_Cam_OpenConnect/">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://axis.mohome.net/Axis_Cam_OpenConnect/">
   <meta property="og:title" content="OpenConnect VPN for Axis Devices">
-  <meta property="og:description" content="Connect an Axis device to a GlobalProtect or Prisma Access VPN using OpenConnect, with portal sign-in handled through the app.">
+  <meta property="og:description" content="Connect an Axis device to a GlobalProtect or Prisma Access VPN with OpenConnect, with sign-in handled in the app. AnyConnect and other protocols are included.">
   <meta property="og:image" content="https://axis.mohome.net/Axis_Cam_OpenConnect/og-image.jpg">
   <meta property="og:image:type" content="image/jpeg">
   <meta property="og:image:width" content="1200">
@@ -17,7 +17,7 @@
   <meta property="og:image:alt" content="OpenConnect VPN for Axis Devices: Connect your camera to GlobalProtect">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="OpenConnect VPN for Axis Devices">
-  <meta name="twitter:description" content="Connect an Axis device to a GlobalProtect or Prisma Access VPN using OpenConnect, with portal sign-in handled through the app.">
+  <meta name="twitter:description" content="Connect an Axis device to a GlobalProtect or Prisma Access VPN with OpenConnect, with sign-in handled in the app. AnyConnect and other protocols are included.">
   <meta name="twitter:image" content="https://axis.mohome.net/Axis_Cam_OpenConnect/og-image.jpg">
   <style>
     :root {
@@ -157,6 +157,10 @@
     .browser iframe { display: block; width: 100%; border: 0; background: #fff; }
     .browser.bare { border: 0; border-radius: 0; background: none; box-shadow: none; overflow: visible; }
     .browser.bare iframe { background: transparent; }
+    .clip { position: relative; max-width: 960px; margin: 0 auto; }
+    .clip video { display: block; width: 100%; height: auto; border-radius: 12px; border: 1px solid var(--border); background: #000; }
+    .clip-label { position: absolute; top: .6rem; left: .6rem; padding: .15rem .55rem; border-radius: 6px; background: rgba(0,0,0,.65); color: #fff; font-size: .75rem; }
+    .clip-label:hover { color: #fff; text-decoration: underline; }
     .preview-foot { display: flex; justify-content: space-between; gap: 1rem; flex-wrap: wrap; color: var(--muted); font-size: 0.85rem; margin-top: 0.9rem; }
     /* Features */
     .features { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 1.25rem; }
@@ -297,9 +301,9 @@
     </div>
   </nav>
   <header class="hero">
-    <div class="kicker"><span class="k">OpenConnect &middot; ACAP</span><span class="pill beta">Beta</span><span class="pill">Easy setup</span><span class="pill ver" id="heroVer">v0.1.2 &middot; Updated 30 Nov 2026</span></div>
+    <div class="kicker"><span class="k">OpenConnect &middot; ACAP</span><span class="pill beta">Beta</span><span class="pill">Easy setup</span><span class="pill ver" id="heroVer">Latest release on GitHub</span></div>
     <h1>Connect your <span class="dev" id="heroWord">camera</span> to <span>GlobalProtect</span></h1>
-    <p>Use a GlobalProtect portal or gateway, complete sign-in in the device app, and configure the device services to expose to VPN peers.</p>
+    <p>Use a GlobalProtect portal or gateway, or choose AnyConnect or another OpenConnect protocol. Sign in from the device app and choose which device services VPN peers can reach.</p>
       <p class="devices">Works on Axis cameras, door stations, intercoms, speakers, radars and encoders.</p>
     <p class="notice"><strong>Disclaimer:</strong> This is an independent, community-developed ACAP package and is <strong>not an official Axis Communications product</strong>. It is not affiliated with, endorsed by, or supported by Axis Communications AB. Use at your own risk.</p>
     <div class="hero-buttons">
@@ -319,8 +323,8 @@
           <p>These examples show what the app can do and where it fits into an existing setup.</p>
         </div>
         <div class="story-grid">
-          <div class="story"><div class="q">Our devices need to join GlobalProtect</div><p>Connect to a portal or gateway using the supported GlobalProtect protocol.</p></div>
-          <div class="story"><div class="q">Our sign-in requires MFA</div><p>The UI supports password, OTP, RADIUS, SAML/MFA and client-certificate flows as configured by the gateway.</p></div>
+          <div class="story"><div class="q">Our devices need to join the company VPN</div><p>Connect to a GlobalProtect or Prisma Access portal or gateway, the main use of this app. AnyConnect and other OpenConnect protocols are included too.</p></div>
+          <div class="story"><div class="q">Our sign-in requires MFA</div><p>With GlobalProtect, the UI supports password, OTP, RADIUS, SAML/MFA and client-certificate flows as configured by the gateway. The other protocols sign in with a password and one-time codes.</p></div>
           <div class="story"><div class="q">I need a userspace VPN client</div><p>The app uses OpenConnect with a userspace network stack and does not require root or kernel TUN.</p></div>
         </div>
       </div>
@@ -330,18 +334,19 @@
       <div class="wrap">
         <div class="section-head">
           <span class="eyebrow">How it works</span>
-          <h2>Sign in to the portal, then configure access</h2>
-          <p>OpenConnect establishes a GlobalProtect session; the app handles selected proxy and device-service traffic.</p>
+          <h2>Sign in to the VPN, then configure access</h2>
+          <p>OpenConnect establishes the VPN session; the app handles selected proxy and device-service traffic.</p>
         </div>
         <div class="flow">
           <div class="flow-col">
-            <h3>VPN portal</h3>
+            <h3>VPN server</h3>
             <div class="node"><div><strong>GlobalProtect</strong><span>Use your organization's portal or gateway</span></div></div>
+            <div class="node"><div><strong>Other protocols</strong><span>AnyConnect and more, by server address</span></div></div>
           </div>
-          <div class="flow-link"><span class="arrow" aria-hidden="true"></span><small>portal authentication</small></div>
+          <div class="flow-link"><span class="arrow" aria-hidden="true"></span><small>VPN sign-in</small></div>
           <div class="flow-col core">
             <h3>OpenConnect, on the device</h3>
-            <div class="node"><div><strong>Interactive sign-in</strong><span>Password, OTP, SAML/MFA or certificate flow</span></div></div>
+            <div class="node"><div><strong>Interactive sign-in</strong><span>Password and OTP; SAML with GlobalProtect</span></div></div>
             <div class="node"><div><strong>Userspace tunnel</strong><span>No root or kernel TUN device</span></div></div>
           </div>
           <div class="flow-link"><span class="arrow" aria-hidden="true"></span><small>selected device access</small></div>
@@ -380,15 +385,15 @@
       <div class="wrap">
         <div class="section-head">
           <span class="eyebrow">Features</span>
-          <h2>A device-side client for GlobalProtect</h2>
+          <h2>A VPN client that runs on the device</h2>
         </div>
         <div class="features">
-          <div class="feature-card"><h3>Portal or direct gateway</h3><p>Connect using the endpoint your administrator provides.</p></div>
-          <div class="feature-card"><h3>Handle MFA flows</h3><p>Complete supported password, OTP, RADIUS, SAML/MFA or certificate sign-in in the UI.</p></div>
+          <div class="feature-card"><h3>Portal, gateway or server</h3><p>For GlobalProtect, use a portal or a direct gateway. For other protocols, enter the server address.</p></div>
+          <div class="feature-card"><h3>Handle MFA flows</h3><p>Complete GlobalProtect password, OTP, RADIUS, SAML/MFA or certificate sign-in in the UI. Other protocols: password and one-time codes.</p></div>
           <div class="feature-card"><h3>Expose selected services</h3><p>Configure device ports and outbound proxies for your use case.</p></div>
           <div class="feature-card"><h3>No kernel VPN driver</h3><p>OpenConnect and the userspace network stack run as an ACAP.</p></div>
-          <div class="feature-card"><h3>Beta software</h3><p>Compatibility and authentication behavior depend on your GlobalProtect deployment.</p></div>
-          <div class="feature-card"><h3>GlobalProtect protocol only</h3><p>Other OpenConnect protocols are not enabled in this app.</p></div>
+          <div class="feature-card"><h3>Beta software</h3><p>Compatibility and authentication behavior depend on your VPN server and its sign-in policy.</p></div>
+          <div class="feature-card"><h3>Tested to different degrees</h3><p>AnyConnect: sign-in and tunnel with ocserv, no Cisco device. Fortinet, F5, Juniper: sign-in only, with test servers. Pulse and Array: not tried.</p></div>
         </div>
       </div>
     </section>
@@ -423,9 +428,9 @@
           <h2>Up and running in a few minutes</h2>
         </div>
         <div class="steps">
-          <div class="step"><div class="step-num">1</div><div class="step-text"><strong>Check your gateway</strong><span>Confirm GlobalProtect access and sign-in requirements with your administrator.</span></div></div>
+          <div class="step"><div class="step-num">1</div><div class="step-text"><strong>Check your VPN</strong><span>Confirm the protocol, access and sign-in requirements with your administrator.</span></div></div>
           <div class="step"><div class="step-num">2</div><div class="step-text"><strong>Download and install</strong><span>Upload the matching package via <strong>Apps &rarr; Add app</strong>.</span></div></div>
-          <div class="step"><div class="step-num">3</div><div class="step-text"><strong>Enter portal details</strong><span>Configure the portal or gateway and complete the required sign-in prompts.</span></div></div>
+          <div class="step"><div class="step-num">3</div><div class="step-text"><strong>Enter server details</strong><span>Choose the protocol, enter the portal, gateway or server address, and complete the sign-in prompts.</span></div></div>
           <div class="step"><div class="step-num">4</div><div class="step-text"><strong>Set access rules</strong><span>Choose which device ports or proxies should be available through the session.</span></div></div>
         </div>
       </div>
@@ -438,9 +443,9 @@
           <h2>Good to know</h2>
         </div>
         <div class="faq">
-          <details><summary>Does it support every OpenConnect VPN type?</summary><p>No. This ACAP enables the GlobalProtect protocol only.</p></details>
+          <details><summary>Does it support every OpenConnect VPN type?</summary><p>It includes GlobalProtect, AnyConnect, Fortinet, F5, Juniper Network Connect (nc), Pulse and Array, but they are not equally tested. GlobalProtect was tried with a Prisma Access deployment and OpenConnect's test server. AnyConnect sign-in, groups, one-time codes and the tunnel were tried with ocserv, not with a Cisco device. Fortinet, F5 and Juniper were tried for sign-in only, with OpenConnect's test server. Pulse and Array were not tried. Single sign-on in the browser and the host information report are for GlobalProtect only.</p></details>
           <details><summary>Is my typed password saved?</summary><p>The interactive sign-in password is not stored. Optional saved-password behavior is described in the README; review it before enabling.</p></details>
-          <details><summary>Is this ready for every deployment?</summary><p>It's beta software. Test it with your organization's gateway and sign-in policy before relying on it.</p></details>
+          <details><summary>Is this ready for every deployment?</summary><p>It's beta software. Test it with your organization's VPN server and sign-in policy before relying on it.</p></details>
         </div>
       </div>
     </section>
@@ -456,8 +461,8 @@
       <a href="https://github.com/sponsors/Mo3he" target="_blank" rel="noopener">Sponsor</a>
       <a href="https://buymeacoffee.com/mo3he" target="_blank" rel="noopener">Buy Me a Coffee</a>
     </div>
-    <p>&copy; Mo3he &middot; BSD 3-Clause License</p>
-    <p class="fine">Bundled upstream components retain their own licenses. GlobalProtect and Prisma Access are trademarks of Palo Alto Networks. Axis and AXIS OS are trademarks of Axis Communications AB.</p>
+    <p>&copy; Weston Blieden &middot; BSD 3-Clause License</p>
+    <p class="fine">Bundled upstream components retain their own licenses. GlobalProtect and Prisma Access are trademarks of Palo Alto Networks. Cisco, AnyConnect, Fortinet, F5, BIG-IP, Juniper, Pulse Secure and Array Networks are trademarks of their respective owners. Axis and AXIS OS are trademarks of Axis Communications AB.</p>
   </footer>
 
   <script>
